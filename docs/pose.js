@@ -1,5 +1,7 @@
 // Phone orientation -> camera rotation (camera-to-world quaternion, world z up).
 // Without a motion sensor, dragging looks around instead.
+import { createStabilizer } from './stabilizer.js';
+
 const RAD = Math.PI / 180;
 
 const mul = (a, b) => [ // [x, y, z, w]
@@ -19,7 +21,8 @@ export function quatFromDevice(alpha, beta, gamma, screenDeg) {
 }
 
 export const pose = { hasSensor: false, q: null };
-let yaw = 0, pitch = 24 * RAD, sensor = null;
+let yaw = 0, pitch = 24 * RAD;
+const stabilizer = createStabilizer();
 
 export function look(dYaw, dPitch) {
   yaw += dYaw;
@@ -33,23 +36,15 @@ export async function requestMotion() {
   if (E.requestPermission && (await E.requestPermission()) !== 'granted') return false;
   window.addEventListener('deviceorientation', (e) => {
     if (e.beta === null || e.gamma === null) return;
-    sensor = [e.alpha ?? 0, e.beta, e.gamma];
+    stabilizer.push(performance.now(), quatFromDevice(e.alpha ?? 0, e.beta, e.gamma, screenAngle()));
     pose.hasSensor = true;
   });
   return true;
 }
 
-export function updatePose(dt) {
-  if (!sensor) {
-    pose.q = mul(rz(yaw), rx(Math.PI / 2 + pitch));
-    return;
-  }
-  const target = quatFromDevice(...sensor, screenAngle());
-  const a = pose.q, k = 1 - Math.exp(-dt / 0.035); // light smoothing against jitter
-  const s = a[0] * target[0] + a[1] * target[1] + a[2] * target[2] + a[3] * target[3] < 0 ? -1 : 1;
-  const q = a.map((v, i) => v + (target[i] * s - v) * k);
-  const l = Math.hypot(...q);
-  pose.q = q.map((v) => v / l);
+// lag: how many ms the camera picture trails the sensors
+export function updatePose(lag) {
+  pose.q = stabilizer.sample(performance.now() - lag) ?? mul(rz(yaw), rx(Math.PI / 2 + pitch));
 }
 
 // Column-major camera-to-world matrix: columns are right, up, back.
