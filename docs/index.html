@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05060d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>AR Fireworks</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060d; color: #f4efe6;
+    font: 16px/1.45 system-ui, sans-serif; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  /* Kept in the layout: iOS may stop decoding a display:none video. */
+  #cam { position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  #intro { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end;
+    padding: 24px 24px calc(40px + env(safe-area-inset-bottom)); gap: 14px;
+    background: linear-gradient(transparent, #05060dd9 60%); }
+  #intro h1 { margin: 0; font-size: 40px; line-height: 1.05; letter-spacing: -.02em; }
+  #intro p { margin: 0; max-width: 34em; color: #cfc8ba; }
+  #start { align-self: flex-start; min-height: 52px; padding: 0 28px; margin-top: 8px; border: 0;
+    border-radius: 8px; background: #ffc45e; color: #1d1200; font-weight: 650; }
+
+  #hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 0 calc(14px + env(safe-area-inset-bottom)); }
+  #types { display: flex; gap: 8px; overflow-x: auto; padding: 8px 14px; scrollbar-width: none; }
+  #types::-webkit-scrollbar { display: none; }
+  #hud button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 8px;
+    border: 1px solid #ffffff38; background: #080a14a6; }
+  #hud button[aria-pressed=true] { background: #ffc45e; border-color: #ffc45e; color: #1d1200; }
+  #actions { display: flex; gap: 8px; padding: 0 14px; }
+  #actions #finale { flex: 1; }
+  #settings { margin: 0 14px 4px; padding: 12px 16px; border-radius: 8px; background: #080a14d9; }
+  #settings label { display: grid; grid-template-columns: 7.5em 1fr; align-items: center; min-height: 44px; }
+  input[type=range] { width: 100%; accent-color: #ffc45e; }
+  #msg { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 14px; right: 14px;
+    padding: 10px 14px; border-radius: 8px; background: #080a14d9; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+
+<div id="msg" role="status" hidden></div>
+
+<div id="hud" hidden>
+  <div id="settings" hidden>
+    <label>Camera light <input id="dim" type="range" min="0.1" max="1" step="0.01"></label>
+    <label>Lens angle <input id="fov" type="range" min="45" max="100" step="1"></label>
+    <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
+  </div>
+  <div id="types"></div>
+  <div id="actions">
+    <button id="finale">Finale</button>
+    <button id="gear" aria-expanded="false">Settings</button>
+  </div>
+</div>
+
+<div id="intro">
+  <h1>AR Fireworks</h1>
+  <p>Point your phone at the sky and tap where a shell should burst. Works best outdoors after dark, with the sound on.</p>
+  <p>Your browser will ask for the camera and motion sensors. The picture stays on your phone.</p>
+  <button id="start">Start</button>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>

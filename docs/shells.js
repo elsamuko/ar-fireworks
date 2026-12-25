@@ -1,0 +1,128 @@
+// Shell definitions. Every particle is a fixed record; the vertex shader computes
+// its position from age, so the CPU does nothing per frame.
+// World axes: x/y horizontal, z up, metres, seconds. The viewer stands at the origin.
+
+export const STRIDE = 19; // floats per particle, see push()
+export const GRAVITY = 9.81;
+
+const rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+const COLORS = {
+  red: [1, 0.13, 0.08], gold: [1, 0.62, 0.2], green: [0.2, 1, 0.3], blue: [0.2, 0.38, 1],
+  violet: [0.72, 0.22, 1], white: [1, 0.92, 0.8], cyan: [0.15, 0.9, 1], pink: [1, 0.25, 0.55],
+};
+const VIVID = ['red', 'green', 'blue', 'violet', 'cyan', 'pink', 'gold'].map((k) => COLORS[k]);
+
+class Particles {
+  data = [];
+  end = 0;
+  push({ p, v = [0, 0, 0], c, c2 = c, birth = 0, life, size = 0.9, drag = 1.3, grav = 0.35, flicker = 0, trail = 0 }) {
+    this.data.push(...p, ...v, ...c, ...c2, birth, life, size, drag, grav, flicker, trail);
+    this.end = Math.max(this.end, birth + life);
+  }
+  finish() { return { data: new Float32Array(this.data), count: this.data.length / STRIDE, end: this.end }; }
+}
+
+// Evenly spread unit vectors with a little jitter.
+function sphere(n, jitter = 0.08) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const z = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - z * z), a = i * 2.399963;
+    const j = 1 + rnd(jitter, -jitter);
+    out.push([r * Math.cos(a) * j, r * Math.sin(a) * j, z * j]);
+  }
+  return out;
+}
+
+const scale = (v, s) => [v[0] * s, v[1] * s, v[2] * s];
+const madd = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => scale(a, 1 / Math.hypot(...a));
+
+// Same closed form as the vertex shader.
+function positionAt(p, v, drag, grav, t) {
+  const e = (1 - Math.exp(-drag * t)) / drag;
+  const q = madd(p, v, e);
+  q[2] -= ((GRAVITY * grav) / drag) * (t - e);
+  return q;
+}
+
+const BURSTS = {
+  Peony(ps, at) {
+    const c = pick(VIVID), core = pick(VIVID);
+    for (const d of sphere(340)) ps.push({ p: at, v: scale(d, 58), c, life: rnd(2.3, 1.7), trail: 0.35 });
+    for (const d of sphere(110)) ps.push({ p: at, v: scale(d, 28), c: core, life: rnd(2, 1.5), trail: 0.3 });
+    return c;
+  },
+  Chrysanthemum(ps, at) {
+    const c = pick(VIVID);
+    for (const d of sphere(260)) ps.push({ p: at, v: scale(d, 66), c: COLORS.gold, c2: c, life: rnd(2.9, 2.3), trail: 1, drag: 1.35 });
+    return COLORS.gold;
+  },
+  Willow(ps, at) {
+    for (const d of sphere(190, 0.2)) {
+      ps.push({ p: at, v: madd(scale(d, 36), [0, 0, 1], 8), c: COLORS.gold, c2: [0.9, 0.35, 0.08],
+        life: rnd(5, 3.8), drag: 1.05, grav: 0.85, trail: 2, size: 0.75, flicker: 0.5 });
+    }
+    return COLORS.gold;
+  },
+  Ring(ps, at) {
+    const c = pick(VIVID), c2 = pick(VIVID);
+    const n = norm([rnd(1, -1), rnd(1, -1), rnd(1.4, 0.4)]);
+    const u = norm(cross(n, [1, 0.01, 0])), w = cross(n, u);
+    for (let i = 0; i < 90; i++) {
+      const a = (i / 90) * Math.PI * 2;
+      const d = madd(scale(u, Math.cos(a)), w, Math.sin(a));
+      ps.push({ p: at, v: scale(d, 66), c, life: rnd(2.3, 2), trail: 0.4 });
+    }
+    for (const d of sphere(130)) ps.push({ p: at, v: scale(d, 32), c: c2, life: rnd(2.2, 1.7), trail: 0.3 });
+    return c;
+  },
+  Heart(ps, at) {
+    const c = pick([COLORS.red, COLORS.pink]);
+    const right = norm(cross(at, [0, 0, 1])), up = cross(right, norm(at)); // faces the viewer
+    for (let i = 0; i < 130; i++) {
+      const a = (i / 130) * Math.PI * 2;
+      const x = 16 * Math.sin(a) ** 3;
+      const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+      ps.push({ p: at, v: madd(scale(right, x * 3), up, y * 3 + 4), c, life: rnd(2.7, 2.4), trail: 0.25, size: 1.1 });
+    }
+    return c;
+  },
+  Crackle(ps, at, pops) {
+    const c = pick([COLORS.red, COLORS.blue, COLORS.violet, COLORS.green]);
+    for (const d of sphere(190)) {
+      const v = scale(d, 54), life = rnd(2.2, 1.3), drag = 1.3, grav = 0.35;
+      ps.push({ p: at, v, c, c2: COLORS.gold, life, drag, grav, trail: 0.4 });
+      const q = positionAt(at, v, drag, grav, life);
+      pops.push(life);
+      for (let k = 0; k < 5; k++) {
+        ps.push({ p: q, v: [rnd(16, -16), rnd(16, -16), rnd(16, -16)], c: COLORS.white, birth: life + rnd(0.12),
+          life: rnd(0.35, 0.12), drag: 4, size: 0.85, flicker: 1 });
+      }
+    }
+    return c;
+  },
+};
+
+export const TYPES = Object.keys(BURSTS);
+
+export function makeBurst(type, at) {
+  const ps = new Particles(), pops = [];
+  const light = BURSTS[type](ps, at, pops);
+  ps.push({ p: at, c: COLORS.white, life: 0.28, size: 22, grav: 0 }); // flash
+  return { ...ps.finish(), pops, light };
+}
+
+// Rising shell: sparks left along the path, born as the shell passes.
+export function makeRocket(from, to, flight) {
+  const ps = new Particles(), n = 150;
+  for (let i = 0; i < n; i++) {
+    const s = i / n, h = 1 - (1 - s) ** 2;
+    const p = madd(scale(from, 1 - h), to, h);
+    ps.push({ p, v: [rnd(1.2, -1.2), rnd(1.2, -1.2), rnd(0, -4)], c: COLORS.white, c2: COLORS.gold,
+      birth: s * flight, life: rnd(0.65, 0.2), size: 0.65, flicker: 0.6 });
+  }
+  return ps.finish();
+}

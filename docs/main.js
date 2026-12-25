@@ -1,0 +1,224 @@
+import { TYPES, makeBurst, makeRocket } from './shells.js';
+import { createRenderer } from './render.js';
+import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
+import * as sound from './sound.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('view'), video = $('cam');
+const SPEED_OF_SOUND = 343, EYE = 1.6;
+
+// ---- settings, remembered between visits ----
+const settings = { dim: 0.55, fov: 66, vol: 0.8 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('fireworks') || '{}')); } catch { /* private mode */ }
+for (const key of Object.keys(settings)) {
+  $(key).value = settings[key];
+  $(key).addEventListener('input', () => {
+    settings[key] = +$(key).value;
+    if (key === 'vol') sound.setVolume(settings.vol);
+    try { localStorage.setItem('fireworks', JSON.stringify(settings)); } catch { /* private mode */ }
+  });
+}
+
+let msgTimer;
+function say(text, ms = 6000) {
+  $('msg').textContent = text;
+  $('msg').hidden = false;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { $('msg').hidden = true; }, ms);
+}
+
+const renderer = createRenderer(canvas);
+if (!renderer) {
+  say('This browser has no WebGL 2, which the fireworks need. Please update it.', 1e9);
+  $('start').disabled = true;
+}
+canvas.addEventListener('webglcontextlost', () => location.reload());
+
+// ---- simulation ----
+let now = 0, started = false, choice = 'Random';
+let shells = [], queue = [], cam = matrix([0, 0, 0, 1]);
+const at = (t, fn) => queue.push({ t, fn });
+
+function add(model, extra = {}) {
+  shells.push({ mesh: renderer.upload(model), t0: now, end: model.end, ...extra });
+}
+
+function panOf(p) { // -1 left .. 1 right, relative to where the phone points
+  const right = cam[0] * p[0] + cam[1] * p[1] + cam[2] * p[2];
+  return Math.max(-0.8, Math.min(0.8, right / Math.hypot(...p)));
+}
+
+// Fire a shell that bursts in the given world direction.
+function fire(dir, type = choice) {
+  if (type === 'Random') type = TYPES[Math.floor(Math.random() * TYPES.length)];
+  const az = Math.atan2(dir[1], dir[0]);
+  const el = Math.max(0.24, Math.min(1.25, Math.atan2(dir[2], Math.hypot(dir[0], dir[1]))));
+  const range = 290 + Math.random() * 80;
+  const g = range * Math.cos(el);
+  const burst = [g * Math.cos(az), g * Math.sin(az), range * Math.sin(el) + EYE];
+  const base = [burst[0] + Math.random() * 24 - 12, burst[1] + Math.random() * 24 - 12, 0];
+  const flight = 1.1 + burst[2] / 300;
+
+  add(makeRocket(base, burst, flight));
+  sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, panOf(base), flight);
+  at(now + flight, () => {
+    const model = makeBurst(type, burst), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
+    add(model, { light: model.light });
+    sound.boom(delay, panOf(burst));
+    if (model.pops.length) sound.crackle(delay, panOf(burst), model.pops);
+  });
+}
+
+function focalPx() {
+  // The lens angle spans the long side of the camera picture, which is scaled to cover the screen.
+  const w = innerWidth, h = innerHeight, t = Math.tan((settings.fov * Math.PI) / 360);
+  if (!videoReady()) return Math.max(w, h) / 2 / t;
+  const s = Math.max(w / video.videoWidth, h / video.videoHeight);
+  return (Math.max(video.videoWidth, video.videoHeight) * s) / 2 / t;
+}
+const videoReady = () => video.srcObject?.active && video.readyState >= 2 && video.videoWidth > 0;
+
+function rayAt(x, y) {
+  const f = focalPx(), c = [(x - innerWidth / 2) / f, (innerHeight / 2 - y) / f, -1];
+  return [0, 1, 2].map((i) => cam[i] * c[0] + cam[i + 3] * c[1] + cam[i + 6] * c[2]);
+}
+
+let finaleEnd = 0;
+function finale() {
+  if (now < finaleEnd) return;
+  const el = Math.max(0.35, Math.asin(Math.max(-1, Math.min(1, -cam[8]))));
+  // Straight up or down has no heading; the top edge of the phone gives one.
+  const level = Math.hypot(cam[6], cam[7]) > 0.3, s = cam[8] < 0 ? -1 : 1;
+  const az = level ? Math.atan2(-cam[7], -cam[6]) : Math.atan2(cam[4] * s, cam[3] * s);
+  let t = 0;
+  for (let i = 0; i < 30; i++) {
+    t += i < 18 ? 0.35 + Math.random() * 0.4 : 0.1 + Math.random() * 0.12;
+    const a = az + (Math.random() - 0.5) * 0.9, e = el + (Math.random() - 0.5) * 0.45;
+    at(now + t, () => fire([Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)], 'Random'));
+  }
+  finaleEnd = now + t + 2;
+}
+
+let last = performance.now();
+function frame(ms) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
+  last = ms;
+  now += dt;
+  updatePose(dt);
+  cam = matrix(pose.q);
+
+  const due = queue.filter((e) => e.t <= now);
+  if (due.length) {
+    queue = queue.filter((e) => e.t > now);
+    due.forEach((e) => e.fn());
+  }
+  shells = shells.filter((s) => {
+    if (now - s.t0 < s.end) return true;
+    renderer.free(s.mesh);
+    return false;
+  });
+
+  const light = [0, 0, 0];
+  for (const s of shells) {
+    if (!s.light) continue;
+    const a = now - s.t0, k = 0.9 * Math.exp(-a * 9) + 0.3 * Math.exp(-a * 1.6);
+    for (let i = 0; i < 3; i++) light[i] += (0.35 + 0.65 * s.light[i]) * k;
+  }
+  renderer.draw({
+    width: innerWidth, height: innerHeight, cam, focalPx: focalPx(), video: videoReady() ? video : null,
+    dim: settings.dim, light: light.map((v) => Math.min(v, 1.6)), shells, time: now,
+  });
+}
+if (renderer) requestAnimationFrame(frame);
+
+// Something to look at behind the intro.
+(function idle() {
+  if (started || !renderer) return;
+  if (!document.hidden) {
+    const a = Math.PI / 2 + (Math.random() - 0.5) * 0.35, e = 0.42 + Math.random() * 0.25;
+    fire([Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)]);
+  }
+  setTimeout(idle, 2600);
+})();
+
+// ---- camera, start ----
+async function openCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('insecure');
+  video.srcObject = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+  });
+  await video.play();
+}
+
+async function keepAwake() {
+  try { await navigator.wakeLock?.request('screen'); } catch { /* optional */ }
+}
+
+$('start').addEventListener('click', async () => {
+  if (started) return;
+  started = true;
+  sound.initSound(settings.vol);
+  const motion = requestMotion().catch(() => false); // before any await, or iOS rejects it
+  $('intro').hidden = true;
+  $('hud').hidden = false;
+  const motionOk = await motion;
+  let cameraError = null;
+  try { await openCamera(); } catch (e) { cameraError = e; }
+  keepAwake();
+
+  if (!window.isSecureContext) say('Camera and motion sensors need an https:// address. Drag to look around.', 9000);
+  else if (cameraError) say('No camera picture, so here is a night sky instead. Allow the camera in the browser settings to change that.', 9000);
+  else if (!motionOk) say('Motion access is off. Drag to look around. To allow it, reload the page and tap Start again.', 9000);
+  else say('Tap the sky to launch.');
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !started) return;
+  sound.resumeSound();
+  keepAwake();
+  if (!video.srcObject) return;
+  if (video.srcObject.active) video.play().catch(() => {});
+  else openCamera().catch(() => say('The camera stopped. Reload the page to start it again.'));
+});
+
+// ---- input ----
+const touches = new Map();
+canvas.addEventListener('pointerdown', (e) => {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 });
+  canvas.setPointerCapture(e.pointerId);
+  sound.resumeSound(); // iOS suspends audio after calls and alarms
+});
+canvas.addEventListener('pointermove', (e) => {
+  const t = touches.get(e.pointerId);
+  if (!t) return;
+  const dx = e.clientX - t.x, dy = e.clientY - t.y;
+  t.moved += Math.hypot(dx, dy);
+  if (!pose.hasSensor && t.moved > 12) look(dx / focalPx(), dy / focalPx());
+  t.x = e.clientX;
+  t.y = e.clientY;
+});
+canvas.addEventListener('pointerup', (e) => {
+  const t = touches.get(e.pointerId);
+  touches.delete(e.pointerId);
+  if (t && started && (pose.hasSensor || t.moved <= 12)) fire(rayAt(e.clientX, e.clientY));
+});
+canvas.addEventListener('pointercancel', (e) => touches.delete(e.pointerId));
+
+for (const name of ['Random', ...TYPES]) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.setAttribute('aria-pressed', name === choice);
+  b.addEventListener('click', () => {
+    choice = name;
+    for (const o of $('types').children) o.setAttribute('aria-pressed', o === b);
+    b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  });
+  $('types').append(b);
+}
+$('finale').addEventListener('click', finale);
+$('gear').addEventListener('click', () => {
+  $('settings').hidden = !$('settings').hidden;
+  $('gear').setAttribute('aria-expanded', !$('settings').hidden);
+});
