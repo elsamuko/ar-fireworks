@@ -118,8 +118,10 @@ export function makeBurst(type, at) {
 // Rising shell: sparks left along the path, born as the shell passes.
 export function makeRocket(from, to, flight) {
   const ps = new Particles(), n = 150;
+  const slowing = 0.75; // share of the launch speed lost by the burst; 1 would hover there
+  const climb = (s) => (1 - (1 - slowing * s) ** 2) / (1 - (1 - slowing) ** 2);
   for (let i = 0; i < n; i++) {
-    const s = i / n, h = 1 - (1 - s) ** 2;
+    const s = i / n, h = climb(s);
     const p = madd(scale(from, 1 - h), to, h);
     ps.push({ p, v: [rnd(1.2, -1.2), rnd(1.2, -1.2), rnd(0, -4)], c: COLORS.white, c2: COLORS.gold,
       birth: s * flight, life: rnd(0.65, 0.2), size: 0.65, flicker: 0.6 });
