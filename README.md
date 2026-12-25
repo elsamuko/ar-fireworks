@@ -10,6 +10,10 @@ Plain WebGL 2 and Web Audio: no dependencies, no build step.
 Open the printed address on a phone in the same Wi-Fi and accept the certificate warning.
 Phones only allow the camera and motion sensors on HTTPS pages.
 
+## Measure timing
+
+Add `?debug` to the address to show screen, sensor and camera rates.
+
 ## Publish with GitHub Pages
 
 The site is the `docs/` folder. In the repository: Settings > Pages >

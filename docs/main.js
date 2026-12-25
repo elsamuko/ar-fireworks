@@ -99,13 +99,18 @@ function finale() {
   finaleEnd = now + t + 2;
 }
 
+let debug = null; // timing overlay, open the page with ?debug
+if (new URLSearchParams(location.search).has('debug')) import('./debug.js').then((m) => { debug = m; });
+
 let last = performance.now();
 function frame(ms) {
+  const began = performance.now();
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms;
   now += dt;
-  updatePose(videoReady() ? settings.lag : 0);
+  const lag = videoReady() ? settings.lag : 0;
+  updatePose(lag);
   cam = matrix(pose.q);
 
   const due = queue.filter((e) => e.t <= now);
@@ -125,10 +130,11 @@ function frame(ms) {
     const a = now - s.t0, k = 0.9 * Math.exp(-a * 9) + 0.3 * Math.exp(-a * 1.6);
     for (let i = 0; i < 3; i++) light[i] += (0.35 + 0.65 * s.light[i]) * k;
   }
-  renderer.draw({
+  const uploadMs = renderer.draw({
     width: innerWidth, height: innerHeight, cam, focalPx: focalPx(), video: videoReady() ? video : null,
     dim: settings.dim, light: light.map((v) => Math.min(v, 1.6)), shells, time: now,
   });
+  debug?.onFrame({ t: ms, q: pose.q, uploadMs, workMs: performance.now() - began, lag, shells: shells.length });
 }
 if (renderer) requestAnimationFrame(frame);
 

@@ -114,11 +114,12 @@ export function createRenderer(canvas) {
     },
     free(m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); },
 
-    // focalPx: focal length in CSS pixels
+    // focalPx: focal length in CSS pixels. Returns the ms spent on a new camera picture, or null.
     draw({ width, height, cam, focalPx, video, dim, light, shells, time }) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(width * dpr), H = Math.round(height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      let uploadMs = null;
       gl.viewport(0, 0, W, H);
       const focal = [(2 * focalPx) / width, (2 * focalPx) / height];
 
@@ -127,7 +128,9 @@ export function createRenderer(canvas) {
       gl.bindVertexArray(emptyVao);
       if (video) {
         if (video.currentTime !== lastFrame) {
+          const start = performance.now();
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+          uploadMs = performance.now() - start;
           lastFrame = video.currentTime;
         }
         const s = Math.max(width / video.videoWidth, height / video.videoHeight);
@@ -151,6 +154,7 @@ export function createRenderer(canvas) {
         gl.bindVertexArray(s.mesh.vao);
         gl.drawArraysInstanced(gl.POINTS, 0, s.mesh.count, TRAIL);
       }
+      return uploadMs;
     },
   };
 }
