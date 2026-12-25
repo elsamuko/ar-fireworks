@@ -23,6 +23,7 @@ export function quatFromDevice(alpha, beta, gamma, screenDeg) {
 export const pose = { hasSensor: false, q: null };
 let yaw = 0, pitch = 24 * RAD;
 const stabilizer = createStabilizer();
+let heldAt = null; // screen angle of the readings so far
 
 export function look(dYaw, dPitch) {
   yaw += dYaw;
@@ -36,7 +37,10 @@ export async function requestMotion() {
   if (E.requestPermission && (await E.requestPermission()) !== 'granted') return false;
   window.addEventListener('deviceorientation', (e) => {
     if (e.beta === null || e.gamma === null) return;
-    stabilizer.push(performance.now(), quatFromDevice(e.alpha ?? 0, e.beta, e.gamma, screenAngle()));
+    const held = screenAngle();
+    if (held !== heldAt) stabilizer.reset(); // portrait <-> landscape: jump, do not spin
+    heldAt = held;
+    stabilizer.push(performance.now(), quatFromDevice(e.alpha ?? 0, e.beta, e.gamma, held));
     pose.hasSensor = true;
   });
   return true;
@@ -44,7 +48,7 @@ export async function requestMotion() {
 
 // lag: how many ms the camera picture trails the sensors
 export function updatePose(lag) {
-  pose.q = stabilizer.sample(performance.now() - lag) ?? mul(rz(yaw), rx(Math.PI / 2 + pitch));
+  pose.q = stabilizer.sample(performance.now(), lag) ?? mul(rz(yaw), rx(Math.PI / 2 + pitch));
 }
 
 // Column-major camera-to-world matrix: columns are right, up, back.

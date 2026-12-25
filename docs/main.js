@@ -8,7 +8,7 @@ const canvas = $('view'), video = $('cam');
 const SPEED_OF_SOUND = 343, EYE = 1.6;
 
 // ---- settings, remembered between visits ----
-const settings = { dim: 0.55, fov: 66, lag: 50, vol: 0.8 };
+const settings = { dim: 0.55, fov: 66, lag: 100, vol: 0.8 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('fireworks') || '{}')); } catch { /* private mode */ }
 for (const key of Object.keys(settings)) {
   $(key).value = settings[key];
@@ -109,7 +109,7 @@ function frame(ms) {
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms;
   now += dt;
-  const lag = videoReady() ? settings.lag : 0;
+  const lag = videoReady() ? settings.lag : 50; // without a picture, just enough to bridge gaps
   updatePose(lag);
   cam = matrix(pose.q);
 

@@ -49,7 +49,8 @@ export function onFrame({ t, q, uploadMs, workMs, lag, shells }) {
   const steps = frames.map((v) => v.step), mean = avg(steps);
   const still = steps.filter((s) => s < mean * 0.05).length;
   const uneven = Math.sqrt(avg(steps.map((s) => (s - mean) ** 2)));
-  const eventGaps = gapsOf(events), pictureGaps = gapsOf(pictures);
+  const eventGaps = gapsOf(events).sort((a, b) => a - b), pictureGaps = gapsOf(pictures);
+  const share = (p) => f(eventGaps[Math.floor(eventGaps.length * p)] || 0, 0);
 
   box.textContent = [
     `last ${WINDOW / 1000} s, lag ${lag} ms, ${shells} shells`,
@@ -57,6 +58,7 @@ export function onFrame({ t, q, uploadMs, workMs, lag, shells }) {
     `        late frames ${late} of ${gaps.length}`,
     `work    avg ${f(avg(frames.map((v) => v.workMs)))} ms, max ${f(max(frames.map((v) => v.workMs)), 0)} ms`,
     `sensor  ${f(rate(events))} Hz, longest gap ${f(max(eventGaps), 0)} ms`,
+    `        gaps 50% ${share(0.5)}, 90% ${share(0.9)}, 98% ${share(0.98)} ms`,
     `camera  ${canCount ? `${f(rate(pictures))} fps, longest gap ${f(max(pictureGaps), 0)} ms` : 'rate unknown'}`,
     `        ${video.videoWidth}x${video.videoHeight}`,
     `upload  ${f(uploads.length / (WINDOW / 1000))}/s, avg ${f(avg(uploads.map((v) => v.uploadMs)))} ms, max ${f(max(uploads.map((v) => v.uploadMs)), 0)} ms`,
