@@ -59,22 +59,23 @@ function burstOfNoise(dest, t, dur, type, freq) {
   return f;
 }
 
-export function boom(delay, pan) {
+export function boom(delay, pan, big = false) {
+  const long = big ? 2 : 1; // the big one is deeper and rolls on
   if (!ctx) return;
   const t = ctx.currentTime + delay;
   const g = voice(pan);
   g.gain.setValueAtTime(0.9, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 1);
-  burstOfNoise(g, t, 1, 'lowpass', 1800).frequency.exponentialRampToValueAtTime(90, t + 0.7);
+  g.gain.exponentialRampToValueAtTime(0.001, t + long);
+  burstOfNoise(g, t, long, 'lowpass', 1800).frequency.exponentialRampToValueAtTime(90, t + 0.7 * long);
 
   const o = ctx.createOscillator(), og = voice(pan);
-  o.frequency.setValueAtTime(110, t);
-  o.frequency.exponentialRampToValueAtTime(32, t + 0.35);
+  o.frequency.setValueAtTime(big ? 80 : 110, t);
+  o.frequency.exponentialRampToValueAtTime(big ? 24 : 32, t + 0.35 * long);
   og.gain.setValueAtTime(1, t);
-  og.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+  og.gain.exponentialRampToValueAtTime(0.001, t + 0.6 * long);
   o.connect(og);
   o.start(t);
-  o.stop(t + 0.6);
+  o.stop(t + 0.6 * long);
 }
 
 export function launch(delay, pan, flight) {

@@ -108,10 +108,31 @@ const BURSTS = {
 
 export const TYPES = Object.keys(BURSTS);
 
+// The last shell of the finale, not offered as a type: about twice the usual size,
+// a golden crown with two coloured hearts whose tips crackle as they fall.
+export const GRAND = 'Grand';
+BURSTS[GRAND] = (ps, at, pops) => {
+  const outer = pick(VIVID), inner = pick(VIVID.filter((c) => c !== outer));
+  sphere(420).forEach((d, i) => {
+    const v = scale(d, 122), life = rnd(5.2, 3.8), drag = 1.15, grav = 0.7;
+    ps.push({ p: at, v, c: COLORS.gold, c2: [1, 0.5, 0.14], life, drag, grav, trail: 1.5, size: 1.25, flicker: 0.3 });
+    if (i % 3) return;
+    const q = positionAt(at, v, drag, grav, life);
+    pops.push(life);
+    for (let k = 0; k < 5; k++) {
+      ps.push({ p: q, v: [rnd(20, -20), rnd(20, -20), rnd(20, -20)], c: COLORS.white, birth: life + rnd(0.15),
+        life: rnd(0.45, 0.15), drag: 4, size: 1.1, flicker: 1 });
+    }
+  });
+  for (const d of sphere(260)) ps.push({ p: at, v: scale(d, 84), c: outer, life: rnd(3.2, 2.5), trail: 0.5, size: 1.2 });
+  for (const d of sphere(130)) ps.push({ p: at, v: scale(d, 44), c: inner, life: rnd(2.9, 2.2), trail: 0.4, size: 1.2 });
+  return COLORS.gold;
+};
+
 export function makeBurst(type, at) {
   const ps = new Particles(), pops = [];
   const light = BURSTS[type](ps, at, pops);
-  ps.push({ p: at, c: COLORS.white, life: 0.28, size: 22, grav: 0 }); // flash
+  ps.push({ p: at, c: COLORS.white, life: 0.28, size: type === GRAND ? 48 : 22, grav: 0 }); // flash
   return { ...ps.finish(), pops, light };
 }
 

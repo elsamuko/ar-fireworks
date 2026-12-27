@@ -1,4 +1,4 @@
-import { TYPES, makeBurst, makeRocket } from './shells.js';
+import { TYPES, GRAND, makeBurst, makeRocket } from './shells.js';
 import { createRenderer } from './render.js';
 import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
 import * as sound from './sound.js';
@@ -64,7 +64,7 @@ function fire(dir, type = choice) {
   at(now + flight, () => {
     const model = makeBurst(type, burst), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
     add(model, { light: model.light });
-    sound.boom(delay, panOf(burst));
+    sound.boom(delay, panOf(burst), type === GRAND);
     if (model.pops.length) sound.crackle(delay, panOf(burst), model.pops);
   });
 }
@@ -84,19 +84,28 @@ function rayAt(x, y) {
 }
 
 let finaleEnd = 0;
-function finale() {
-  if (now < finaleEnd) return;
+// Where the phone points, high enough for a shell.
+function heading() {
   const el = Math.max(0.35, Math.asin(Math.max(-1, Math.min(1, -cam[8]))));
   // Straight up or down has no heading; the top edge of the phone gives one.
   const level = Math.hypot(cam[6], cam[7]) > 0.3, s = cam[8] < 0 ? -1 : 1;
   const az = level ? Math.atan2(-cam[7], -cam[6]) : Math.atan2(cam[4] * s, cam[3] * s);
+  return { az, el };
+}
+const direction = (az, el) => [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+
+function finale() {
+  if (now < finaleEnd) return;
+  const { az, el } = heading();
   let t = 0;
   for (let i = 0; i < 30; i++) {
     t += i < 18 ? 0.35 + Math.random() * 0.4 : 0.1 + Math.random() * 0.12;
     const a = az + (Math.random() - 0.5) * 0.9, e = el + (Math.random() - 0.5) * 0.45;
-    at(now + t, () => fire([Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)], 'Random'));
+    at(now + t, () => fire(direction(a, e), 'Random'));
   }
-  finaleEnd = now + t + 2;
+  t += 1.5; // hold the breath, then one giant shell where the phone points by then
+  at(now + t, () => { const h = heading(); fire(direction(h.az, h.el), GRAND); });
+  finaleEnd = now + t + 3;
 }
 
 let debug = null; // timing overlay, open the page with ?debug
