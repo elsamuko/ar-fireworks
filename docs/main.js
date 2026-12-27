@@ -102,6 +102,7 @@ function fire(dir, type = choice, picture = emoji) {
   const base = [burst[0] + Math.random() * 24 - 12, burst[1] + Math.random() * 24 - 12, 0];
   const flight = 1.1 + burst[2] / 300;
 
+  const silent = !started; // the rockets behind the intro, even if they burst after the start
   add(makeRocket(base, burst, flight));
   const rise = [0, 0.25, 0.5, 0.75, 1].map((s) => fromHead(base.map((v, i) => v + (burst[i] - v) * climb(s))));
   sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, placeOf(base), flight, rise);
@@ -111,6 +112,7 @@ function fire(dir, type = choice, picture = emoji) {
     const model = makeBurst(type, burst, shape), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
     add(model, { light: model.light, at: burst });
     addSmoke(burst, now, type === GRAND);
+    if (silent) return;
     sound.boom(delay, placeOf(burst), type === GRAND);
     if (model.pops.length) sound.crackle(delay, placeOf(burst), model.pops);
   });
