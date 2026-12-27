@@ -10,7 +10,8 @@ const canvas = $('view'), video = $('cam');
 const SPEED_OF_SOUND = 343, EYE = 1.6;
 
 // ---- settings, remembered between visits ----
-const settings = { dim: 0.55, fov: 66, lag: 100, vol: 0.8 };
+const DEFAULTS = { dim: 0.55, fov: 66, lag: 100, vol: 0.8 };
+const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('fireworks') || '{}')); } catch { /* private mode */ }
 for (const key of Object.keys(settings)) {
   $(key).value = settings[key];
@@ -20,6 +21,12 @@ for (const key of Object.keys(settings)) {
     try { localStorage.setItem('fireworks', JSON.stringify(settings)); } catch { /* private mode */ }
   });
 }
+$('reset').addEventListener('click', () => {
+  for (const key of Object.keys(DEFAULTS)) {
+    $(key).value = DEFAULTS[key];
+    $(key).dispatchEvent(new Event('input')); // applies and saves it
+  }
+});
 
 let msgTimer;
 function say(text, ms = 6000) {
