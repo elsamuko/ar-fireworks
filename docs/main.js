@@ -1,4 +1,4 @@
-import { TYPES, GRAND, DRAWING, makeBurst, makeRocket } from './shells.js';
+import { TYPES, GRAND, DRAWING, makeBurst, makeRocket, climb } from './shells.js';
 import { createRenderer } from './render.js';
 import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
 import { buildDock, wake, touchMark } from './ui.js';
@@ -10,20 +10,23 @@ const canvas = $('view'), video = $('cam');
 const SPEED_OF_SOUND = 343, EYE = 1.6;
 
 // ---- settings, remembered between visits ----
-const DEFAULTS = { dim: 0.55, fov: 66, lag: 100, vol: 0.8 };
+const DEFAULTS = { dim: 0.55, fov: 66, lag: 100, vol: 0.8, headphones: false };
 const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('fireworks') || '{}')); } catch { /* private mode */ }
-for (const key of Object.keys(settings)) {
-  $(key).value = settings[key];
+const isSwitch = (key) => $(key).type === 'checkbox';
+const show = (key, value) => { $(key)[isSwitch(key) ? 'checked' : 'value'] = value; };
+for (const key of Object.keys(DEFAULTS)) {
+  show(key, settings[key]);
   $(key).addEventListener('input', () => {
-    settings[key] = +$(key).value;
+    settings[key] = isSwitch(key) ? $(key).checked : +$(key).value;
     if (key === 'vol') sound.setVolume(settings.vol);
+    if (key === 'headphones') sound.setHeadphones(settings.headphones);
     try { localStorage.setItem('fireworks', JSON.stringify(settings)); } catch { /* private mode */ }
   });
 }
 $('reset').addEventListener('click', () => {
   for (const key of Object.keys(DEFAULTS)) {
-    $(key).value = DEFAULTS[key];
+    show(key, DEFAULTS[key]);
     $(key).dispatchEvent(new Event('input')); // applies and saves it
   }
 });
@@ -57,6 +60,9 @@ function panOf(p) { // -1 left .. 1 right, relative to where the phone points
   return Math.max(-0.8, Math.min(0.8, right / Math.hypot(...p)));
 }
 
+const fromHead = (p) => [p[0], p[1], p[2] - EYE];
+const placeOf = (p) => ({ pan: panOf(p), pos: fromHead(p) });
+
 // Shells burst neither at the horizon nor right overhead. Drawings may be lower, to stay where they were drawn.
 const allowed = (el, type) => Math.max(type === DRAWING ? 0.06 : 0.24, Math.min(1.25, el));
 const elevation = (dir) => Math.atan2(dir[2], Math.hypot(dir[0], dir[1]));
@@ -75,12 +81,13 @@ function fire(dir, type = choice, shape = null) {
   const flight = 1.1 + burst[2] / 300;
 
   add(makeRocket(base, burst, flight));
-  sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, panOf(base), flight);
+  const rise = [0, 0.25, 0.5, 0.75, 1].map((s) => fromHead(base.map((v, i) => v + (burst[i] - v) * climb(s))));
+  sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, placeOf(base), flight, rise);
   at(now + flight, () => {
     const model = makeBurst(type, burst, drawn), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
     add(model, { light: model.light });
-    sound.boom(delay, panOf(burst), type === GRAND);
-    if (model.pops.length) sound.crackle(delay, panOf(burst), model.pops);
+    sound.boom(delay, placeOf(burst), type === GRAND);
+    if (model.pops.length) sound.crackle(delay, placeOf(burst), model.pops);
   });
 }
 
@@ -153,6 +160,7 @@ function frame(ms) {
   const lag = videoReady() ? settings.lag : 50; // without a picture, just enough to bridge gaps
   updatePose(lag);
   cam = matrix(pose.q);
+  sound.listen(cam);
 
   const due = queue.filter((e) => e.t <= now);
   if (due.length) {
@@ -207,6 +215,7 @@ $('start').addEventListener('click', async () => {
   if (started) return;
   started = true;
   sound.initSound(settings.vol);
+  sound.setHeadphones(settings.headphones);
   const motion = requestMotion().catch(() => false); // before any await, or iOS rejects it
   $('intro').hidden = true;
   $('hud').hidden = false;

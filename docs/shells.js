@@ -166,11 +166,13 @@ export function makeBurst(type, at, shape) {
   return { ...ps.finish(), pops, light };
 }
 
+// How much of the way a rising shell has done after the share s of its flight.
+const SLOWING = 0.75; // share of the launch speed lost by the burst; 1 would hover there
+export const climb = (s) => (1 - (1 - SLOWING * s) ** 2) / (1 - (1 - SLOWING) ** 2);
+
 // Rising shell: sparks left along the path, born as the shell passes.
 export function makeRocket(from, to, flight) {
   const ps = new Particles(), n = 150;
-  const slowing = 0.75; // share of the launch speed lost by the burst; 1 would hover there
-  const climb = (s) => (1 - (1 - slowing * s) ** 2) / (1 - (1 - slowing) ** 2);
   for (let i = 0; i < n; i++) {
     const s = i / n, h = climb(s);
     const p = madd(scale(from, 1 - h), to, h);
