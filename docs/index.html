@@ -7,7 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>AR Fireworks</title>
-<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #05060d; color: #f4efe6;
@@ -36,6 +38,7 @@
   #actions { display: flex; gap: 8px; padding: 0 14px; }
   #actions #finale { flex: 1; }
   #settings { margin: 0 14px 4px; padding: 12px 16px; border-radius: 8px; background: #080a14d9; }
+  #install { width: 100%; margin-top: 8px; }
   #settings label { display: grid; grid-template-columns: 7.5em 1fr; align-items: center; min-height: 44px; }
   input[type=range] { width: 100%; accent-color: #ffc45e; }
   #msg { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 14px; right: 14px;
@@ -54,6 +57,7 @@
     <label>Lens angle <input id="fov" type="range" min="45" max="100" step="1"></label>
     <label>Camera lag <input id="lag" type="range" min="0" max="200" step="5"></label>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
+    <button id="install" hidden>Install as app</button>
   </div>
   <div id="types"></div>
   <div id="actions">
@@ -70,5 +74,6 @@
 </div>
 
 <script type="module" src="main.js"></script>
+<script type="module" src="install.js"></script>
 </body>
 </html>

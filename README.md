@@ -3,6 +3,17 @@
 Fireworks over your phone's camera picture, in the browser. For iPhone and Android.
 Plain WebGL 2 and Web Audio: no dependencies, no build step.
 
+## Install (optional)
+
+The page works in the browser as it is. Installed, it gets its own icon and window.
+
+- Android, Chrome: Settings > Install as app, or the browser menu
+- Android, Firefox: browser menu > Add app to Home screen
+- iPhone: Share > Add to Home Screen
+
+After the first visit it also starts without a connection. A new version is loaded in the
+background and used from the next start on. New files must be added to the list in `docs/sw.js`.
+
 ## Run locally
 
     python3 serve.py
