@@ -5,7 +5,7 @@ const box = document.createElement('pre');
 box.id = 'debug';
 box.style.cssText = 'position:fixed;top:calc(70px + env(safe-area-inset-top));left:14px;margin:0;padding:10px 12px;'
   + 'border-radius:8px;background:#080a14d9;font:12px/1.5 ui-monospace,monospace;pointer-events:none;white-space:pre-wrap';
-document.body.append(box);
+document.getElementById('hud').before(box); // behind the controls
 
 let frames = [], events = [], pictures = [], lastQ = null, shown = 0;
 
