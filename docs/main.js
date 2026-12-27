@@ -1,7 +1,8 @@
-import { TYPES, GRAND, makeBurst, makeRocket } from './shells.js';
+import { TYPES, GRAND, DRAWING, makeBurst, makeRocket } from './shells.js';
 import { createRenderer } from './render.js';
 import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
 import { buildDock, wake, touchMark } from './ui.js';
+import { createSketch } from './draw.js';
 import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -49,21 +50,27 @@ function panOf(p) { // -1 left .. 1 right, relative to where the phone points
   return Math.max(-0.8, Math.min(0.8, right / Math.hypot(...p)));
 }
 
+// Shells burst neither at the horizon nor right overhead. Drawings may be lower, to stay where they were drawn.
+const allowed = (el, type) => Math.max(type === DRAWING ? 0.06 : 0.24, Math.min(1.25, el));
+const elevation = (dir) => Math.atan2(dir[2], Math.hypot(dir[0], dir[1]));
+
 // Fire a shell that bursts in the given world direction.
-function fire(dir, type = choice) {
+// shape: only for drawings, strokes of offsets from the centre at a distance of 1.
+function fire(dir, type = choice, shape = null) {
   if (type === 'Random') type = TYPES[Math.floor(Math.random() * TYPES.length)];
   const az = Math.atan2(dir[1], dir[0]);
-  const el = Math.max(0.24, Math.min(1.25, Math.atan2(dir[2], Math.hypot(dir[0], dir[1]))));
+  const el = allowed(elevation(dir), type);
   const range = 290 + Math.random() * 80;
   const g = range * Math.cos(el);
   const burst = [g * Math.cos(az), g * Math.sin(az), range * Math.sin(el) + EYE];
+  const drawn = shape?.map((s) => s.map((o) => o.map((v) => v * range)));
   const base = [burst[0] + Math.random() * 24 - 12, burst[1] + Math.random() * 24 - 12, 0];
   const flight = 1.1 + burst[2] / 300;
 
   add(makeRocket(base, burst, flight));
   sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, panOf(base), flight);
   at(now + flight, () => {
-    const model = makeBurst(type, burst), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
+    const model = makeBurst(type, burst, drawn), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
     add(model, { light: model.light });
     sound.boom(delay, panOf(burst), type === GRAND);
     if (model.pops.length) sound.crackle(delay, panOf(burst), model.pops);
@@ -82,6 +89,23 @@ const videoReady = () => video.srcObject?.active && video.readyState >= 2 && vid
 function rayAt(x, y) {
   const f = focalPx(), c = [(x - innerWidth / 2) / f, (innerHeight / 2 - y) / f, -1];
   return [0, 1, 2].map((i) => cam[i] * c[0] + cam[i + 3] * c[1] + cam[i + 6] * c[2]);
+}
+
+// Fire a shell that bursts into the drawn strokes, given in px, where and as large as they were drawn.
+function fireDrawing(strokes) {
+  const all = strokes.flat(), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+  const mid = rayAt((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
+  const dist = Math.hypot(...mid), az = Math.atan2(mid[1], mid[0]), el = elevation(mid);
+  // If the burst has to move up or down, the drawing turns with it and still faces the viewer.
+  const axes = (e) => [direction(az, e), direction(az, e + Math.PI / 2), [Math.sin(az), -Math.cos(az), 0]];
+  const from = axes(el), to = axes(allowed(el, DRAWING));
+  const shape = strokes.map((s) => s.map((p) => {
+    const o = rayAt(...p).map((v, i) => (v - mid[i]) / dist);
+    const parts = from.map((a) => a[0] * o[0] + a[1] * o[1] + a[2] * o[2]);
+    return [0, 1, 2].map((i) => to[0][i] * parts[0] + to[1][i] * parts[1] + to[2][i] * parts[2]);
+  }));
+  fire(mid, DRAWING, shape);
+  navigator.vibrate?.(12);
 }
 
 let finaleEnd = 0;
@@ -201,13 +225,24 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- input ----
+const DRAW = 'Draw';
+function tapSky(x, y) {
+  fire(rayAt(x, y), choice === DRAW ? 'Random' : choice);
+  touchMark(x, y);
+  wake();
+}
+const sketch = createSketch({ onDone: fireDrawing, onTap: tapSky });
+
 const touches = new Map();
 canvas.addEventListener('pointerdown', (e) => {
-  touches.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 });
+  if (started && choice === DRAW) sketch.down(e.pointerId, e.clientX, e.clientY);
+  else touches.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 });
   canvas.setPointerCapture(e.pointerId);
   sound.resumeSound(); // iOS suspends audio after calls and alarms
 });
 canvas.addEventListener('pointermove', (e) => {
+  const steps = e.getCoalescedEvents?.() ?? []; // all points of a fast stroke, not one per frame
+  for (const s of steps.length ? steps : [e]) sketch.move(e.pointerId, s.clientX, s.clientY);
   const t = touches.get(e.pointerId);
   if (!t) return;
   const dx = e.clientX - t.x, dy = e.clientY - t.y;
@@ -217,15 +252,18 @@ canvas.addEventListener('pointermove', (e) => {
   t.y = e.clientY;
 });
 canvas.addEventListener('pointerup', (e) => {
+  sketch.up(e.pointerId);
   const t = touches.get(e.pointerId);
   touches.delete(e.pointerId);
-  if (t && started && (pose.hasSensor || t.moved <= 12)) {
-    fire(rayAt(e.clientX, e.clientY));
-    touchMark(e.clientX, e.clientY);
-    wake();
-  }
+  if (t && started && (pose.hasSensor || t.moved <= 12)) tapSky(e.clientX, e.clientY);
 });
-canvas.addEventListener('pointercancel', (e) => touches.delete(e.pointerId));
+canvas.addEventListener('pointercancel', (e) => {
+  sketch.cancel(e.pointerId);
+  touches.delete(e.pointerId);
+});
 
-buildDock(['Random', ...TYPES], choice, (name) => { choice = name; });
+buildDock(['Random', ...TYPES, DRAW], choice, (name) => {
+  choice = name;
+  if (name === DRAW) say('Draw on the sky, then lift your finger.', 4000);
+});
 $('finale').addEventListener('click', finale);

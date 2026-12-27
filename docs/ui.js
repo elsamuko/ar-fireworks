@@ -27,6 +27,8 @@ const ICONS = {
     const cx = x * 12, cy = y * 12;
     return line(cx - 1.5, cy, cx + 1.5, cy, PALE, 1.2) + line(cx, cy - 1.5, cx, cy + 1.5, PALE, 1.2);
   }),
+  Draw: `<path d="M-9 9L-7 3L6-10L10-6L-3 7ZM3-7L7-3" stroke="${GOLD}" stroke-width="1.8" stroke-linejoin="round"/>`
+    + `<path d="M1 11Q4 7 7 10T13 9" stroke="${PINK}" stroke-width="1.8"/>`,
 };
 
 let nameTimer;

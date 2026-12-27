@@ -129,9 +129,39 @@ BURSTS[GRAND] = (ps, at, pops) => {
   return COLORS.gold;
 };
 
-export function makeBurst(type, at) {
+// The viewer's own drawing, not offered as a type. shape: strokes of world offsets from the centre, in metres.
+export const DRAWING = 'Drawing';
+BURSTS[DRAWING] = (ps, at, pops, shape) => {
+  const c = pick(VIVID), drag = 3; // opens fast, then hangs in the air
+  const reach = Math.max(...shape.flat().map((o) => Math.hypot(...o)));
+  const grow = drag * Math.max(1, 22 / reach); // small drawings would be unreadable
+  const loose = Math.max(0.8, reach * 0.03); // no star flies exactly where it should
+  const star = (o) => ps.push({ p: at, v: scale(o.map((v) => v + rnd(loose, -loose)), grow), c, c2: COLORS.gold,
+    life: rnd(4.4, 2.8), trail: rnd(0.4, 0.25), size: rnd(1.25, 0.85), drag, grav: rnd(1.7, 1.1), flicker: 0.25 });
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const lengths = shape.map((s) => s.reduce((sum, p, i) => (i ? sum + gap(p, s[i - 1]) : 0), 0));
+  const total = lengths.reduce((a, b) => a + b);
+  const spacing = total / Math.max(70, Math.min(420, total / 2.2));
+  shape.forEach((s, k) => {
+    if (s.length === 1) { // a dot
+      for (let i = 0; i < 5; i++) star(s[0].map((v) => v + rnd(1.8, -1.8)));
+      return;
+    }
+    const n = Math.max(2, Math.round(lengths[k] / spacing)); // even spacing, however fast the finger was
+    let i = 1, before = 0;
+    for (let j = 0; j <= n; j++) {
+      const want = (j / n) * lengths[k];
+      while (i < s.length - 1 && before + gap(s[i], s[i - 1]) < want) { before += gap(s[i], s[i - 1]); i++; }
+      const f = Math.min(1, (want - before) / (gap(s[i], s[i - 1]) || 1));
+      star(madd(scale(s[i - 1], 1 - f), s[i], f));
+    }
+  });
+  return c;
+};
+
+export function makeBurst(type, at, shape) {
   const ps = new Particles(), pops = [];
-  const light = BURSTS[type](ps, at, pops);
+  const light = BURSTS[type](ps, at, pops, shape);
   ps.push({ p: at, c: COLORS.white, life: 0.28, size: type === GRAND ? 48 : 22, grav: 0 }); // flash
   return { ...ps.finish(), pops, light };
 }
