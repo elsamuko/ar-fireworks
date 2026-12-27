@@ -4,7 +4,7 @@
 const CACHE = 'ar-fireworks';
 const FILES = [ // add new files here, or they will be missing offline
   './', 'main.js', 'shells.js', 'render.js', 'pose.js', 'stabilizer.js', 'sound.js', 'debug.js',
-  'install.js', 'ui.js', 'draw.js', 'emoji.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
+  'install.js', 'ui.js', 'draw.js', 'emoji.js', 'photo.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'icons/apple-touch-icon.png',
 ].map((f) => new URL(f, self.registration.scope).href);
 const HOME = FILES[0];

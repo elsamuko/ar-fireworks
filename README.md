@@ -14,6 +14,11 @@ your finger, a rocket starts and bursts into your drawing. A single tap launches
 
 Tap the emoji button above Finale and pick one, then tap the sky to launch it.
 
+## Take a photo
+
+The camera button takes a picture of the sky without the controls, to share or save.
+Nothing is uploaded.
+
 ## Install (optional)
 
 The page works in the browser as it is. Installed, it gets its own icon and window.

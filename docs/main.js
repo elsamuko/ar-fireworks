@@ -3,6 +3,7 @@ import { createRenderer } from './render.js';
 import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
 import { buildDock, wake, touchMark } from './ui.js';
 import { buildEmojis, closeEmojis, dotsOf } from './emoji.js';
+import { initPhoto, showPhoto } from './photo.js';
 import { createSketch } from './draw.js';
 import * as sound from './sound.js';
 
@@ -171,6 +172,9 @@ function finale() {
 let debug = null; // timing overlay, open the page with ?debug
 if (new URLSearchParams(location.search).has('debug')) import('./debug.js').then((m) => { debug = m; });
 
+let photoWanted = false;
+initPhoto(() => { photoWanted = true; });
+
 let last = performance.now();
 function frame(ms) {
   const began = performance.now();
@@ -205,6 +209,10 @@ function frame(ms) {
     width: innerWidth, height: innerHeight, cam, focalPx: focalPx(), video: videoReady() ? video : null,
     dim: settings.dim, light: light.map((v) => Math.min(v, 1.6)), shells, time: now,
   });
+  if (photoWanted) { // right after drawing, later the picture is gone
+    photoWanted = false;
+    canvas.toBlob((blob) => { if (blob) showPhoto(blob); else say('The photo did not work. Please try again.'); }, 'image/jpeg', 0.92);
+  }
   debug?.onFrame({ t: ms, q: pose.q, uploadMs, workMs: performance.now() - began, lag, shells: shells.length });
 }
 requestAnimationFrame(frame);

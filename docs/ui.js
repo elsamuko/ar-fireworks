@@ -61,7 +61,7 @@ export function wake() {
   hud.classList.remove('dim');
   clearTimeout(dimTimer);
   dimTimer = setTimeout(() => {
-    if (!$('settings').hidden || !$('emojis').hidden || hud.querySelector(':focus-visible')) wake(); // still in use
+    if (!$('settings').hidden || !$('emojis').hidden || !$('shot').hidden || hud.querySelector(':focus-visible')) wake(); // still in use
     else hud.classList.add('dim');
   }, DIM_AFTER);
 }

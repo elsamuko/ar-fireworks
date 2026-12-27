@@ -55,13 +55,24 @@
   #hud #finale { grid-area: finale; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #ffc45ebf;
     background: radial-gradient(circle, #59340f, #1d1220 75%); color: #ffd891; font-size: 14px; font-weight: 650;
     box-shadow: 0 0 18px #ffb04a4d; }
-  #finale:active, #gear:active, #emoji:active, #emojis button:active, #types button:active { transform: scale(.94); }
+  #finale:active, #gear:active, #emoji:active, #photo:active, #emojis button:active, #types button:active { transform: scale(.94); }
 
   /* Floats above the finale button, outside the rows. */
   #hud #emoji { grid-area: finale; align-self: start; margin-top: -64px; width: 52px; height: 52px; border-radius: 50%;
     background: #0a0c1cb8; border: 1px solid #ffffff1f; font-size: 26px; line-height: 1; }
   #hud #emoji[aria-pressed=true] { background: #4a3920d9; box-shadow: inset 0 0 0 1.5px #ffc45ea6; }
-  #settings:not([hidden]) ~ #controls #emoji { visibility: hidden; }
+  #hud #photo { grid-area: gear; justify-self: start; position: relative; bottom: 60px; width: 48px; height: 48px; border-radius: 50%; display: grid;
+    place-items: center; background: #0a0c1cb8; border: 1px solid #ffffff1f; }
+  #photo svg { width: 24px; height: 24px; stroke: currentColor; }
+  :is(#settings, #shot):not([hidden]) ~ #controls #emoji, :is(#settings, #emojis, #shot):not([hidden]) ~ #controls #photo { visibility: hidden; }
+  #shot { width: fit-content; max-width: 100%; margin: 0 auto 12px; padding: 12px; border-radius: 24px; background: #0a0c1cf2;
+    border: 1px solid #ffffff1f; pointer-events: auto; }
+  #picture { display: block; max-width: 100%; max-height: calc(100vh - 330px); margin: 0 auto 12px; border-radius: 14px; -webkit-touch-callout: default; }
+  #shot div { display: flex; gap: 8px; justify-content: center; }
+  #hud #shot button, #save { min-height: 44px; padding: 0 20px; border: 1px solid #ffffff38; border-radius: 22px; color: inherit;
+    text-decoration: none; display: grid; place-items: center; }
+  .flash { position: fixed; inset: 0; background: #fff; pointer-events: none; animation: flash .3s ease-out forwards; }
+  @keyframes flash { from { opacity: .7; } to { opacity: 0; } }
   #emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); max-width: 380px; max-height: min(320px, calc(100vh - 200px));
     margin: 0 84px 12px auto; padding: 8px; overflow-y: auto; overscroll-behavior: contain; border-radius: 24px;
     background: #0a0c1ce6; border: 1px solid #ffffff1f; pointer-events: auto; }
@@ -109,6 +120,8 @@
   @media (orientation: landscape) {
     #controls { grid-template: ". name ." "gear dock finale" / 72px minmax(0, 460px) 72px; justify-content: center; align-items: center; gap: 6px 12px; }
     #settings { max-height: calc(100vh - 130px); }
+    #hud #photo { align-self: end; bottom: 72px; }
+    #picture { max-height: calc(100vh - 220px); }
     #emojis { max-height: calc(100vh - 145px); margin-right: max(84px, calc(50% - 230px)); }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -147,10 +160,19 @@
     <button id="install" hidden>Install as app</button>
   </div>
   <div id="emojis" role="group" aria-label="Emoji" hidden></div>
+  <div id="shot" role="group" aria-label="Photo" hidden>
+    <img id="picture" alt="The photo you just took">
+    <div><button id="share">Share</button><a id="save">Save</a><button id="close">Close</button></div>
+  </div>
   <div id="controls">
     <button id="gear" aria-label="Settings" aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
         <path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>
+      </svg>
+    </button>
+    <button id="photo" aria-label="Take a photo">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 8.500h4l1.500-2.500h7l1.500 2.500h4V19H3Z"/><circle cx="12" cy="13.500" r="3.200"/>
       </svg>
     </button>
     <div id="name" role="status"></div>
