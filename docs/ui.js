@@ -31,6 +31,11 @@ const ICONS = {
     + `<path d="M1 11Q4 7 7 10T13 9" stroke="${PINK}" stroke-width="1.8"/>`,
 };
 
+// Marks one button as the chosen shell.
+export function press(button) {
+  for (const o of [...dock.children, $('emoji')]) o.setAttribute('aria-pressed', o === button);
+}
+
 let nameTimer;
 export function buildDock(names, chosen, onPick) {
   for (const name of names) {
@@ -39,7 +44,7 @@ export function buildDock(names, chosen, onPick) {
     b.setAttribute('aria-pressed', name === chosen);
     b.innerHTML = `<svg viewBox="-16 -16 32 32" aria-hidden="true" fill="none" stroke-linecap="round">${ICONS[name] ?? ICONS.Random}</svg>`;
     b.addEventListener('click', () => {
-      for (const o of dock.children) o.setAttribute('aria-pressed', o === b);
+      press(b);
       $('name').textContent = name;
       $('name').classList.add('on');
       clearTimeout(nameTimer);
@@ -56,7 +61,7 @@ export function wake() {
   hud.classList.remove('dim');
   clearTimeout(dimTimer);
   dimTimer = setTimeout(() => {
-    if (!$('settings').hidden || hud.querySelector(':focus-visible')) wake(); // still in use
+    if (!$('settings').hidden || !$('emojis').hidden || hud.querySelector(':focus-visible')) wake(); // still in use
     else hud.classList.add('dim');
   }, DIM_AFTER);
 }

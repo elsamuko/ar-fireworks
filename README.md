@@ -10,6 +10,10 @@ Plain WebGL 2 and Web Audio: no dependencies, no build step.
 Tap the pencil and draw on the sky, with as many strokes as you like. Shortly after you lift
 your finger, a rocket starts and bursts into your drawing. A single tap launches a random shell.
 
+## Send an emoji
+
+Tap the emoji button above Finale and pick one, then tap the sky to launch it.
+
 ## Install (optional)
 
 The page works in the browser as it is. Installed, it gets its own icon and window.

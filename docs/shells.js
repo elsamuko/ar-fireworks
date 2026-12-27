@@ -40,6 +40,12 @@ const madd = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => scale(a, 1 / Math.hypot(...a));
 
+// Right and up of a flat picture that faces the viewer.
+function facing(at) {
+  const right = norm(cross(at, [0, 0, 1]));
+  return [right, cross(right, norm(at))];
+}
+
 // Same closed form as the vertex shader.
 function positionAt(p, v, drag, grav, t) {
   const e = (1 - Math.exp(-drag * t)) / drag;
@@ -81,7 +87,7 @@ const BURSTS = {
   },
   Heart(ps, at) {
     const c = pick([COLORS.red, COLORS.pink]);
-    const right = norm(cross(at, [0, 0, 1])), up = cross(right, norm(at)); // faces the viewer
+    const [right, up] = facing(at);
     for (let i = 0; i < 130; i++) {
       const a = (i / 130) * Math.PI * 2;
       const x = 16 * Math.sin(a) ** 3;
@@ -159,9 +165,23 @@ BURSTS[DRAWING] = (ps, at, pops, shape) => {
   return c;
 };
 
-export function makeBurst(type, at, shape) {
+// An emoji, not offered as a type. dots: see dotsOf() in emoji.js.
+export const EMOJI = 'Emoji';
+BURSTS[EMOJI] = (ps, at, pops, dots) => {
+  const [right, up] = facing(at), drag = 3, light = [0, 0, 0];
+  for (const { x, y, c } of dots) {
+    const v = madd(scale(right, x * 42 + rnd(0.4, -0.4)), up, y * 42 + rnd(0.4, -0.4));
+    ps.push({ p: at, v: scale(v, drag), c, life: rnd(4.4, 2.8), // glows out like a drawing, but in its own colours
+      trail: rnd(0.4, 0.25), size: rnd(0.95, 0.75), drag, grav: rnd(1.7, 1.1), flicker: 0.25 });
+    c.forEach((v, i) => { light[i] += v / dots.length; });
+  }
+  return light;
+};
+
+// picture: the strokes of a drawing or the dots of an emoji.
+export function makeBurst(type, at, picture) {
   const ps = new Particles(), pops = [];
-  const light = BURSTS[type](ps, at, pops, shape);
+  const light = BURSTS[type](ps, at, pops, picture);
   ps.push({ p: at, c: COLORS.white, life: 0.28, size: type === GRAND ? 48 : 22, grav: 0 }); // flash
   return { ...ps.finish(), pops, light };
 }

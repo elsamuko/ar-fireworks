@@ -1,7 +1,8 @@
-import { TYPES, GRAND, DRAWING, makeBurst, makeRocket, climb } from './shells.js';
+import { TYPES, GRAND, DRAWING, EMOJI, makeBurst, makeRocket, climb } from './shells.js';
 import { createRenderer } from './render.js';
 import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
 import { buildDock, wake, touchMark } from './ui.js';
+import { buildEmojis, closeEmojis, dotsOf } from './emoji.js';
 import { createSketch } from './draw.js';
 import * as sound from './sound.js';
 
@@ -47,7 +48,7 @@ if (!renderer) {
 canvas.addEventListener('webglcontextlost', () => location.reload());
 
 // ---- simulation ----
-let now = 0, started = false, choice = 'Random';
+let now = 0, started = false, choice = 'Random', emoji = null;
 let shells = [], queue = [], cam = matrix([0, 0, 0, 1]);
 const at = (t, fn) => queue.push({ t, fn });
 
@@ -76,7 +77,7 @@ function fire(dir, type = choice, shape = null) {
   const range = 290 + Math.random() * 80;
   const g = range * Math.cos(el);
   const burst = [g * Math.cos(az), g * Math.sin(az), range * Math.sin(el) + EYE];
-  const drawn = shape?.map((s) => s.map((o) => o.map((v) => v * range)));
+  const picture = type === EMOJI ? dotsOf(emoji) : shape?.map((s) => s.map((o) => o.map((v) => v * range)));
   const base = [burst[0] + Math.random() * 24 - 12, burst[1] + Math.random() * 24 - 12, 0];
   const flight = 1.1 + burst[2] / 300;
 
@@ -84,7 +85,7 @@ function fire(dir, type = choice, shape = null) {
   const rise = [0, 0.25, 0.5, 0.75, 1].map((s) => fromHead(base.map((v, i) => v + (burst[i] - v) * climb(s))));
   sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, placeOf(base), flight, rise);
   at(now + flight, () => {
-    const model = makeBurst(type, burst, drawn), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
+    const model = makeBurst(type, burst, picture), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
     add(model, { light: model.light });
     sound.boom(delay, placeOf(burst), type === GRAND);
     if (model.pops.length) sound.crackle(delay, placeOf(burst), model.pops);
@@ -254,6 +255,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (started && choice === DRAW) sketch.down(e.pointerId, e.clientX, e.clientY);
   else touches.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: 0 });
   canvas.setPointerCapture(e.pointerId);
+  closeEmojis();
   sound.resumeSound(); // iOS suspends audio after calls and alarms
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -281,5 +283,9 @@ canvas.addEventListener('pointercancel', (e) => {
 buildDock(['Random', ...TYPES, DRAW], choice, (name) => {
   choice = name;
   if (name === DRAW) say('Draw on the sky, then lift your finger.', 4000);
+});
+buildEmojis((picked) => {
+  choice = EMOJI;
+  emoji = picked;
 });
 $('finale').addEventListener('click', finale);
