@@ -3,8 +3,8 @@ import { press } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 // Mostly bright ones: a firework cannot show black.
-const EMOJIS = ('😀 😂 😍 😘 😎 🤩 🥳 😜 😇 🤗 😱 🥶 😈 👻 🤖 👽 💩 🎃 ❤️ 💛 💚 💙 💋 ⭐ 🔥 🌈 ☀️ 🌸 🌻 🍀 🍄 🐱 🐶 🦊 🦦 🐸 🐷 🦄 🐥 🦩 '
-  + '🦋 🐙 🐳 🍕 🍓 🍺 🥂 🍾 🎂 🎁 🎄 🚀 👑 👍').split(' ');
+const EMOJIS = ('😀 😂 😍 😘 😎 🤩 🥳 😜 😇 🤗 😱 🥶 😈 👻 🤖 👽 💩 🎃 ❤️ 💛 💚 💙 💋 ⭐ 🔥 🌈 ☀️ 🌸 🌻 🍀 🍄 🐱 🐶 🐻 🦊 🦦 🐸 🐷 🦄 🐥 🦩 '
+  + '🦋 🐙 🐳 🍕 🍓 🥂 🍾 🎂 🎁 🎄 🚀 👑 👍').split(' ');
 const GRID = 40; // dots along the longer side
 const known = new Map();
 
