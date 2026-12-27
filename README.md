@@ -1,5 +1,7 @@
 # AR Fireworks
 
+**Try it: https://elsamuko.github.io/ar-fireworks/**
+
 Fireworks over your phone's camera picture, in the browser. For iPhone and Android.
 Plain WebGL 2 and Web Audio: no dependencies, no build step.
 
