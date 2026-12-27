@@ -29,20 +29,60 @@
   #start { align-self: flex-start; min-height: 52px; padding: 0 28px; margin-top: 8px; border: 0;
     border-radius: 8px; background: #ffc45e; color: #1d1200; font-weight: 650; }
 
-  #hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 0 calc(14px + env(safe-area-inset-bottom)); }
-  #types { display: flex; gap: 8px; overflow-x: auto; padding: 8px 14px; scrollbar-width: none; }
-  #types::-webkit-scrollbar { display: none; }
-  #hud button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 8px;
-    border: 1px solid #ffffff38; background: #080a14a6; }
-  #hud button[aria-pressed=true] { background: #ffc45e; border-color: #ffc45e; color: #1d1200; }
-  #actions { display: flex; gap: 8px; padding: 0 14px; }
-  #actions #finale { flex: 1; }
-  #settings { margin: 0 14px 4px; padding: 12px 16px; border-radius: 8px; background: #080a14d9; }
-  #install { width: 100%; margin-top: 8px; }
+  /* Taps between the controls go to the sky. */
+  #hud { position: fixed; inset: auto 0 0; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); pointer-events: none; }
+  #controls { display: grid; gap: 12px; align-items: end; justify-items: center;
+    grid-template: "gear name finale" "dock dock dock" / 72px 1fr 72px; transition: opacity .25s; }
+  #controls > :not(#name), #settings { pointer-events: auto; }
+  #hud.dim #controls { opacity: .5; transition-duration: .9s; } /* still usable, just out of the way */
+  #hud button { border: 0; background: none; padding: 0; }
+  #hud button:focus-visible, #start:focus-visible { outline: 2px solid #ffc45e; outline-offset: 2px; }
+  #types, #gear, #finale, #settings { background: #0a0c1cb8; border: 1px solid #ffffff1f; }
+
+  #types { grid-area: dock; display: flex; width: 100%; max-width: 460px; padding: 5px; border-radius: 30px; }
+  #types button { flex: 1; min-width: 0; height: 48px; border-radius: 24px; display: grid; place-items: center; transition: background .2s; }
+  #types svg { width: 32px; height: 32px; opacity: .72; transition: opacity .2s, transform .2s; }
+  #types button[aria-pressed=true] { background: #ffc45e2e; box-shadow: inset 0 0 0 1.5px #ffc45ea6; }
+  #types button[aria-pressed=true] svg { opacity: 1; transform: scale(1.08); }
+  #name { grid-area: name; align-self: end; padding-bottom: 4px; font-weight: 600; text-shadow: 0 1px 6px #000, 0 0 2px #000;
+    opacity: 0; transition: opacity .3s; }
+  #name.on { opacity: 1; }
+
+  #hud #gear { grid-area: gear; justify-self: start; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+    background: #0a0c1cb8; border: 1px solid #ffffff1f; }
+  #gear svg { width: 22px; height: 22px; stroke: currentColor; }
+  #hud #gear[aria-expanded=true] { border-color: #ffc45ea6; color: #ffc45e; }
+  #hud #finale { grid-area: finale; width: 72px; height: 72px; border-radius: 50%; border: 3px solid #ffc45ebf;
+    background: radial-gradient(circle, #59340f, #1d1220 75%); color: #ffd891; font-size: 14px; font-weight: 650;
+    box-shadow: 0 0 18px #ffb04a4d; }
+  #finale:active, #gear:active, #types button:active { transform: scale(.94); }
+
+  #settings { max-width: 460px; max-height: calc(100vh - 200px); overflow-y: auto; margin: 0 auto 12px; padding: 12px 18px; border-radius: 24px; background: #0a0c1ce6; }
   #settings label { display: grid; grid-template-columns: 7.5em 1fr; align-items: center; min-height: 44px; }
+  #hud #install { width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid #ffffff38; border-radius: 22px; }
   input[type=range] { width: 100%; accent-color: #ffc45e; }
-  #msg { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 14px; right: 14px;
-    padding: 10px 14px; border-radius: 8px; background: #080a14d9; }
+
+  #msg { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    width: max-content; max-width: min(calc(100% - 28px), 30em); padding: 10px 20px; border-radius: 22px;
+    background: #0a0c1cd9; border: 1px solid #ffffff1f; pointer-events: none; }
+
+  .mark { position: fixed; width: 0; height: 0; pointer-events: none; }
+  .mark::before, .mark::after { content: ''; position: absolute; border-radius: 50%; animation: mark .55s ease-out forwards; }
+  .mark::before { inset: -30px; border: 2px solid #ffc45e; }
+  .mark::after { inset: -9px; background: radial-gradient(#fff3dc, #ffc45e00 70%); }
+  .mark { animation: mark-end .55s; }
+  @keyframes mark { from { transform: scale(.25); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+  @keyframes mark-end { to { visibility: visible; } }
+
+  @media (orientation: landscape) {
+    #controls { grid-template: ". name ." "gear dock finale" / 72px minmax(0, 460px) 72px; justify-content: center; align-items: center; gap: 6px 12px; }
+    #settings { max-height: calc(100vh - 130px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #controls, #types svg { transition-duration: .01s !important; }
+    .mark::before { animation-name: mark-still; }
+    @keyframes mark-still { from { opacity: 1; } to { opacity: 0; } }
+  }
 </style>
 </head>
 <body>
@@ -59,10 +99,15 @@
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
     <button id="install" hidden>Install as app</button>
   </div>
-  <div id="types"></div>
-  <div id="actions">
+  <div id="controls">
+    <button id="gear" aria-label="Settings" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/>
+      </svg>
+    </button>
+    <div id="name" role="status"></div>
     <button id="finale">Finale</button>
-    <button id="gear" aria-expanded="false">Settings</button>
+    <div id="types" role="group" aria-label="Shell"></div>
   </div>
 </div>
 

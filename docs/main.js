@@ -1,6 +1,7 @@
 import { TYPES, GRAND, makeBurst, makeRocket } from './shells.js';
 import { createRenderer } from './render.js';
 import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
+import { buildDock, wake, touchMark } from './ui.js';
 import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -103,7 +104,7 @@ function finale() {
     const a = az + (Math.random() - 0.5) * 0.9, e = el + (Math.random() - 0.5) * 0.45;
     at(now + t, () => fire(direction(a, e), 'Random'));
   }
-  t += 1.5; // hold the breath, then one giant shell where the phone points by then
+  t += 3; // a deep breath while the sky darkens, then one giant shell where the phone points by then
   at(now + t, () => { const h = heading(); fire(direction(h.az, h.el), GRAND); });
   finaleEnd = now + t + 3;
 }
@@ -178,6 +179,7 @@ $('start').addEventListener('click', async () => {
   const motion = requestMotion().catch(() => false); // before any await, or iOS rejects it
   $('intro').hidden = true;
   $('hud').hidden = false;
+  wake();
   const motionOk = await motion;
   let cameraError = null;
   try { await openCamera(); } catch (e) { cameraError = e; }
@@ -217,23 +219,13 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   const t = touches.get(e.pointerId);
   touches.delete(e.pointerId);
-  if (t && started && (pose.hasSensor || t.moved <= 12)) fire(rayAt(e.clientX, e.clientY));
+  if (t && started && (pose.hasSensor || t.moved <= 12)) {
+    fire(rayAt(e.clientX, e.clientY));
+    touchMark(e.clientX, e.clientY);
+    wake();
+  }
 });
 canvas.addEventListener('pointercancel', (e) => touches.delete(e.pointerId));
 
-for (const name of ['Random', ...TYPES]) {
-  const b = document.createElement('button');
-  b.textContent = name;
-  b.setAttribute('aria-pressed', name === choice);
-  b.addEventListener('click', () => {
-    choice = name;
-    for (const o of $('types').children) o.setAttribute('aria-pressed', o === b);
-    b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  });
-  $('types').append(b);
-}
+buildDock(['Random', ...TYPES], choice, (name) => { choice = name; });
 $('finale').addEventListener('click', finale);
-$('gear').addEventListener('click', () => {
-  $('settings').hidden = !$('settings').hidden;
-  $('gear').setAttribute('aria-expanded', !$('settings').hidden);
-});
