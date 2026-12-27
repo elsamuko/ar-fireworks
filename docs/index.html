@@ -68,14 +68,16 @@
   #emojis button { height: 46px; font-size: 28px; line-height: 1; }
 
   #settings { max-width: 460px; max-height: calc(100vh - 200px); overflow-y: auto; margin: 0 auto 12px; padding: 12px 18px; border-radius: 24px; background: #0a0c1ce6; }
-  #settings label { display: grid; grid-template-columns: 7.5em 1fr; align-items: center; min-height: 44px; }
+  #settings label { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; min-height: 44px; }
+  #settings h2 { margin: 10px 0 0; padding-top: 12px; border-top: 1px solid #ffffff1f; font-size: 16px; }
+  #settings p { margin: 0 0 4px; font-size: 14px; line-height: 1.35; color: #cfc8ba; }
   #hud #reset, #hud #install { width: 100%; min-height: 44px; margin-top: 8px; border: 1px solid #ffffff38; border-radius: 22px; }
-  #headphones { appearance: none; -webkit-appearance: none; justify-self: end; width: 48px; height: 28px; margin: 0; padding: 3px;
+  #settings [role=switch] { appearance: none; -webkit-appearance: none; justify-self: end; width: 48px; height: 28px; margin: 0; padding: 3px;
     border-radius: 14px; background: #ffffff38; cursor: pointer; transition: background .2s; }
-  #headphones::before { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; background: #f4efe6; transition: transform .2s; }
-  #headphones:checked { background: #ffc45e; }
-  #headphones:checked::before { transform: translateX(20px); background: #1d1200; }
-  #headphones:focus-visible { outline: 2px solid #ffc45e; outline-offset: 2px; }
+  #settings [role=switch]::before { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; background: #f4efe6; transition: transform .2s; }
+  #settings [role=switch]:checked { background: #ffc45e; }
+  #settings [role=switch]:checked::before { transform: translateX(20px); background: #1d1200; }
+  #settings [role=switch]:focus-visible { outline: 2px solid #ffc45e; outline-offset: 2px; }
   input[type=range] { width: 100%; accent-color: #ffc45e; }
 
   #msg { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
@@ -132,11 +134,15 @@
 
 <div id="hud" hidden>
   <div id="settings" hidden>
-    <label>Camera light <input id="dim" type="range" min="0.1" max="1" step="0.01"></label>
-    <label>Lens angle <input id="fov" type="range" min="45" max="100" step="1"></label>
-    <label>Camera lag <input id="lag" type="range" min="0" max="200" step="5"></label>
     <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01"></label>
     <label>Headphones <input id="headphones" type="checkbox" role="switch"></label>
+    <label>Camera brightness <input id="dim" type="range" min="0.1" max="1" step="0.01"></label>
+    <h2>Alignment</h2>
+    <p>Only needed if the fireworks do not stay in place when you turn the phone.</p>
+    <label>Slow turns <input id="fov" type="range" min="45" max="100" step="1" aria-describedby="fov-note"></label>
+    <p id="fov-note">Turn slowly. Fireworks move too far: slide right. Not far enough: slide left.</p>
+    <label>Quick turns <input id="lag" type="range" min="0" max="200" step="5" aria-describedby="lag-note"></label>
+    <p id="lag-note">Turn quickly. Fireworks move before the picture: slide right. After it: slide left.</p>
     <button id="reset">Reset to defaults</button>
     <button id="install" hidden>Install as app</button>
   </div>
