@@ -40,12 +40,31 @@ function say(text, ms = 6000) {
   msgTimer = setTimeout(() => { $('msg').hidden = true; }, ms);
 }
 
-const renderer = createRenderer(canvas);
-if (!renderer) {
-  say('This browser has no WebGL 2, which the fireworks need. Please update it.', 1e9);
-  $('start').disabled = true;
+// ---- graphics, which the browser may take away at any time ----
+let renderer = null, losses = [], giveUp;
+function startRenderer() {
+  try { renderer = createRenderer(canvas); } catch (e) { console.warn(e); renderer = null; }
+  $('trouble').hidden = !!renderer;
+  $('start').disabled = !renderer;
 }
-canvas.addEventListener('webglcontextlost', () => location.reload());
+startRenderer();
+$('retry').addEventListener('click', () => location.reload());
+
+// No automatic reload: after repeated failures browsers block WebGL for the page until they are restarted.
+canvas.addEventListener('webglcontextlost', (e) => {
+  renderer = null; // pauses the show
+  shells = [];
+  losses = [...losses.filter((t) => t > performance.now() - 60000), performance.now()];
+  clearTimeout(giveUp);
+  if (losses.length < 3) {
+    e.preventDefault(); // asks the browser to bring the graphics back
+    giveUp = setTimeout(() => { $('trouble').hidden = false; }, 4000);
+  } else $('trouble').hidden = false;
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  clearTimeout(giveUp);
+  startRenderer();
+});
 
 // ---- simulation ----
 let now = 0, started = false, choice = 'Random', emoji = null;
@@ -71,6 +90,7 @@ const elevation = (dir) => Math.atan2(dir[2], Math.hypot(dir[0], dir[1]));
 // Fire a shell that bursts in the given world direction.
 // shape: only for drawings, strokes of offsets from the centre at a distance of 1.
 function fire(dir, type = choice, shape = null) {
+  if (!renderer) return;
   if (type === 'Random') type = TYPES[Math.floor(Math.random() * TYPES.length)];
   const az = Math.atan2(dir[1], dir[0]);
   const el = allowed(elevation(dir), type);
@@ -157,6 +177,7 @@ function frame(ms) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000));
   last = ms;
+  if (!renderer) return;
   now += dt;
   const lag = videoReady() ? settings.lag : 50; // without a picture, just enough to bridge gaps
   updatePose(lag);
@@ -186,11 +207,11 @@ function frame(ms) {
   });
   debug?.onFrame({ t: ms, q: pose.q, uploadMs, workMs: performance.now() - began, lag, shells: shells.length });
 }
-if (renderer) requestAnimationFrame(frame);
+requestAnimationFrame(frame);
 
 // Something to look at behind the intro.
 (function idle() {
-  if (started || !renderer) return;
+  if (started) return;
   if (!document.hidden) {
     const a = Math.PI / 2 + (Math.random() - 0.5) * 0.35, e = 0.42 + Math.random() * 0.25;
     fire([Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)]);

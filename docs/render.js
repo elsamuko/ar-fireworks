@@ -69,7 +69,7 @@ void main() {
 
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
-  if (!gl) return null;
+  if (!gl || gl.isContextLost()) return null;
 
   const program = (vs, fs) => {
     const p = gl.createProgram();

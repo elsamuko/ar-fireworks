@@ -90,6 +90,12 @@
   #ink path:nth-child(odd) { stroke-width: 12; opacity: .12; }
   #ink path:nth-child(even) { stroke-width: 2.5; opacity: .4; }
 
+  #start:disabled { opacity: .35; }
+  #trouble { position: fixed; z-index: 1; top: calc(20px + env(safe-area-inset-top)); left: 14px; right: 14px; max-width: 26em; margin: 0 auto;
+    padding: 18px 20px; border-radius: 24px; background: #0a0c1cf2; border: 1px solid #ffffff38; }
+  #trouble p { margin: 0 0 14px; }
+  #retry { min-height: 44px; padding: 0 22px; border: 0; border-radius: 22px; background: #ffc45e; color: #1d1200; font-weight: 650; }
+
   .mark { position: fixed; width: 0; height: 0; pointer-events: none; }
   .mark::before, .mark::after { content: ''; position: absolute; border-radius: 50%; animation: mark .55s ease-out forwards; }
   .mark::before { inset: -30px; border: 2px solid #ffc45e; }
@@ -117,6 +123,12 @@
 <svg id="ink" aria-hidden="true"></svg>
 
 <div id="msg" role="status" hidden></div>
+
+<div id="trouble" role="alert" hidden>
+  <p>The browser is not providing the graphics for the fireworks (WebGL 2). Close the browser completely, not just this tab,
+    and open the page again. If that does not help, update the browser or try another one.</p>
+  <button id="retry">Try again</button>
+</div>
 
 <div id="hud" hidden>
   <div id="settings" hidden>
