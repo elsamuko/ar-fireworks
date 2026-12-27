@@ -4,6 +4,7 @@ import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
 import { buildDock, wake, touchMark } from './ui.js';
 import { buildEmojis, closeEmojis, dotsOf } from './emoji.js';
 import { initPhoto, showPhoto } from './photo.js';
+import { addSmoke, smokeAt } from './smoke.js';
 import { createSketch } from './draw.js';
 import * as sound from './sound.js';
 
@@ -12,7 +13,7 @@ const canvas = $('view'), video = $('cam');
 const SPEED_OF_SOUND = 343, EYE = 1.6;
 
 // ---- settings, remembered between visits ----
-const DEFAULTS = { dim: 0.55, fov: 66, lag: 100, vol: 0.8, headphones: false };
+const DEFAULTS = { dim: 0.55, fov: 66, lag: 100, vol: 0.8, headphones: false, smoke: true };
 const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('fireworks') || '{}')); } catch { /* private mode */ }
 const isSwitch = (key) => $(key).type === 'checkbox';
@@ -107,7 +108,8 @@ function fire(dir, type = choice, shape = null) {
   sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, placeOf(base), flight, rise);
   at(now + flight, () => {
     const model = makeBurst(type, burst, picture), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
-    add(model, { light: model.light });
+    add(model, { light: model.light, at: burst });
+    addSmoke(burst, now, type === GRAND);
     sound.boom(delay, placeOf(burst), type === GRAND);
     if (model.pops.length) sound.crackle(delay, placeOf(burst), model.pops);
   });
@@ -199,15 +201,18 @@ function frame(ms) {
     return false;
   });
 
-  const light = [0, 0, 0];
+  const light = [0, 0, 0], lamps = [];
   for (const s of shells) {
     if (!s.light) continue;
     const a = now - s.t0, k = 0.9 * Math.exp(-a * 9) + 0.3 * Math.exp(-a * 1.6);
-    for (let i = 0; i < 3; i++) light[i] += (0.35 + 0.65 * s.light[i]) * k;
+    const c = s.light.map((v) => (0.35 + 0.65 * v) * k);
+    for (let i = 0; i < 3; i++) light[i] += c[i];
+    if (k > 0.01) lamps.push({ p: s.at, c });
   }
   const uploadMs = renderer.draw({
     width: innerWidth, height: innerHeight, cam, focalPx: focalPx(), video: videoReady() ? video : null,
     dim: settings.dim, light: light.map((v) => Math.min(v, 1.6)), shells, time: now,
+    smoke: settings.smoke ? smokeAt(now, lamps) : null,
   });
   if (photoWanted) { // right after drawing, later the picture is gone
     photoWanted = false;

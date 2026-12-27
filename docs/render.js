@@ -67,6 +67,44 @@ void main() {
   o = vec4(v_col * (f * f * .7 + core) + core * .3 * dot(v_col, vec3(.33)), 1);
 }`;
 
+// Smoke puffs, drawn into a small texture first: they are blurred anyway, and large ones would be slow.
+const SMOKE_SCALE = 4;
+const SMOKE_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 a_puff; layout(location=1) in vec4 a_col; // position, radius; colour, seed
+uniform mat3 u_cam; uniform vec2 u_focal;
+out vec2 v_p; out vec4 v_col;
+void main() {
+  v_p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+  v_col = a_col;
+  vec3 c = (a_puff.xyz - vec3(0, 0, 1.6)) * u_cam;
+  gl_Position = -c.z < a_puff.w ? vec4(2, 2, 2, 1) : vec4((c.xy + v_p * a_puff.w) * u_focal, 0, -c.z);
+}`;
+const SMOKE_FS = `#version 300 es
+precision highp float;
+in vec2 v_p; in vec4 v_col; out vec4 o;
+float hash(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void main() {
+  float r = max(0., 1. - dot(v_p, v_p));
+  vec2 q = v_p * 2.2 + v_col.a * 7.;
+  float n = noise(q) * .6 + noise(q * 2.3) * .3 + noise(q * 5.) * .1;
+  o = vec4(v_col.rgb * r * r * smoothstep(.2, .8, n), 1);
+}`;
+const HAZE_FS = `#version 300 es
+precision highp float;
+in vec2 p; out vec4 o;
+uniform sampler2D u_smoke;
+void main() {
+  float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5; // hides colour steps
+  vec3 c = texture(u_smoke, p * .5 + .5).rgb;
+  o = vec4(max(vec3(0), c + grain / 255. * step(.001, c.r + c.g + c.b)), 1);
+}`;
+
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' });
   if (!gl || gl.isContextLost()) return null;
@@ -89,6 +127,8 @@ export function createRenderer(canvas) {
   const bg = program(BG_VS, BG_FS), fw = program(FW_VS, FW_FS);
   const ub = uniforms(bg, ['hasVideo', 'cover', 'focal', 'cam', 'dim', 'light']);
   const uf = uniforms(fw, ['cam', 'focal', 'time', 'px']);
+  const puff = program(SMOKE_VS, SMOKE_FS), haze = program(BG_VS, HAZE_FS);
+  const up = uniforms(puff, ['cam', 'focal']);
   const emptyVao = gl.createVertexArray();
 
   const tex = gl.createTexture();
@@ -97,6 +137,52 @@ export function createRenderer(canvas) {
     [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3));
   let lastFrame = -1;
+
+  const smokeTex = gl.createTexture(), smokeFbo = gl.createFramebuffer();
+  const smokeVao = gl.createVertexArray(), smokeBuf = gl.createBuffer();
+  // Finer steps and no upper limit where the phone supports it, which is nearly everywhere.
+  const fine = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+  let smokeW = 0, smokeH = 0;
+  gl.bindVertexArray(smokeVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, smokeBuf);
+  for (const i of [0, 1]) {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16);
+    gl.vertexAttribDivisor(i, 1);
+  }
+
+  function drawSmoke({ data, count }, W, H, cam, focal) {
+    const w = Math.ceil(W / SMOKE_SCALE), h = Math.ceil(H / SMOKE_SCALE);
+    gl.bindTexture(gl.TEXTURE_2D, smokeTex);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, smokeFbo);
+    if (w !== smokeW || h !== smokeH) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, fine ? gl.RGBA16F : gl.RGBA8, w, h, 0, gl.RGBA, fine ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, smokeTex, 0);
+      smokeW = w;
+      smokeH = h;
+    }
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(puff.p);
+    gl.uniformMatrix3fv(up.cam, false, cam);
+    gl.uniform2fv(up.focal, focal);
+    gl.bindVertexArray(smokeVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, smokeBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(haze.p);
+    gl.bindVertexArray(emptyVao);
+    gl.bindTexture(gl.TEXTURE_2D, smokeTex);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindTexture(gl.TEXTURE_2D, tex); // back to the camera picture
+  }
 
   return {
     upload({ data, count }) {
@@ -115,7 +201,7 @@ export function createRenderer(canvas) {
     free(m) { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); },
 
     // focalPx: focal length in CSS pixels. Returns the ms spent on a new camera picture, or null.
-    draw({ width, height, cam, focalPx, video, dim, light, shells, time }) {
+    draw({ width, height, cam, focalPx, video, dim, light, shells, smoke, time }) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(width * dpr), H = Math.round(height * dpr);
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
@@ -145,6 +231,7 @@ export function createRenderer(canvas) {
 
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE);
+      if (smoke?.count) drawSmoke(smoke, W, H, cam, focal);
       gl.useProgram(fw.p);
       gl.uniformMatrix3fv(uf.cam, false, cam);
       gl.uniform2fv(uf.focal, focal);
