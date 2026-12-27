@@ -70,6 +70,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 
 // ---- simulation ----
 let now = 0, started = false, choice = 'Random', emoji = null;
+let personal = null; // launches the last drawing or emoji once more, for the finale
 let shells = [], queue = [], cam = matrix([0, 0, 0, 1]);
 const at = (t, fn) => queue.push({ t, fn });
 
@@ -90,8 +91,8 @@ const allowed = (el, type) => Math.max(type === DRAWING ? 0.06 : 0.24, Math.min(
 const elevation = (dir) => Math.atan2(dir[2], Math.hypot(dir[0], dir[1]));
 
 // Fire a shell that bursts in the given world direction.
-// shape: only for drawings, strokes of offsets from the centre at a distance of 1.
-function fire(dir, type = choice, shape = null) {
+// picture: for drawings, strokes of offsets from the centre at a distance of 1; for emojis, which one.
+function fire(dir, type = choice, picture = emoji) {
   if (!renderer) return;
   if (type === 'Random') type = TYPES[Math.floor(Math.random() * TYPES.length)];
   const az = Math.atan2(dir[1], dir[0]);
@@ -99,7 +100,6 @@ function fire(dir, type = choice, shape = null) {
   const range = 290 + Math.random() * 80;
   const g = range * Math.cos(el);
   const burst = [g * Math.cos(az), g * Math.sin(az), range * Math.sin(el) + EYE];
-  const picture = type === EMOJI ? dotsOf(emoji) : shape?.map((s) => s.map((o) => o.map((v) => v * range)));
   const base = [burst[0] + Math.random() * 24 - 12, burst[1] + Math.random() * 24 - 12, 0];
   const flight = 1.1 + burst[2] / 300;
 
@@ -107,7 +107,9 @@ function fire(dir, type = choice, shape = null) {
   const rise = [0, 0.25, 0.5, 0.75, 1].map((s) => fromHead(base.map((v, i) => v + (burst[i] - v) * climb(s))));
   sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, placeOf(base), flight, rise);
   at(now + flight, () => {
-    const model = makeBurst(type, burst, picture), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
+    const shape = type === EMOJI ? dotsOf(picture)
+      : type === DRAWING ? picture.map((s) => s.map((o) => o.map((v) => v * range))) : null;
+    const model = makeBurst(type, burst, shape), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
     add(model, { light: model.light, at: burst });
     addSmoke(burst, now, type === GRAND);
     sound.boom(delay, placeOf(burst), type === GRAND);
@@ -134,15 +136,19 @@ function fireDrawing(strokes) {
   const all = strokes.flat(), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
   const mid = rayAt((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2);
   const dist = Math.hypot(...mid), az = Math.atan2(mid[1], mid[0]), el = elevation(mid);
-  // If the burst has to move up or down, the drawing turns with it and still faces the viewer.
-  const axes = (e) => [direction(az, e), direction(az, e + Math.PI / 2), [Math.sin(az), -Math.cos(az), 0]];
-  const from = axes(el), to = axes(allowed(el, DRAWING));
-  const shape = strokes.map((s) => s.map((p) => {
+  const axes = (a, e) => [direction(a, e), direction(a, e + Math.PI / 2), [Math.sin(a), -Math.cos(a), 0]]; // away, up, right
+  const from = axes(az, el);
+  const flat = strokes.map((s) => s.map((p) => {
     const o = rayAt(...p).map((v, i) => (v - mid[i]) / dist);
-    const parts = from.map((a) => a[0] * o[0] + a[1] * o[1] + a[2] * o[2]);
-    return [0, 1, 2].map((i) => to[0][i] * parts[0] + to[1][i] * parts[1] + to[2][i] * parts[2]);
+    return from.map((a) => a[0] * o[0] + a[1] * o[1] + a[2] * o[2]);
   }));
-  fire(mid, DRAWING, shape);
+  // Wherever it bursts, the drawing turns along and faces the viewer.
+  const launch = (a, e) => {
+    const to = axes(a, allowed(e, DRAWING));
+    fire(direction(a, e), DRAWING, flat.map((s) => s.map((o) => [0, 1, 2].map((i) => to[0][i] * o[0] + to[1][i] * o[1] + to[2][i] * o[2]))));
+  };
+  launch(az, el);
+  personal = launch;
   navigator.vibrate?.(12);
 }
 
@@ -165,6 +171,12 @@ function finale() {
     t += i < 18 ? 0.35 + Math.random() * 0.4 : 0.1 + Math.random() * 0.12;
     const a = az + (Math.random() - 0.5) * 0.9, e = el + (Math.random() - 0.5) * 0.45;
     at(now + t, () => fire(direction(a, e), 'Random'));
+  }
+  if (personal) { // your own drawing or emoji gets the sky to itself
+    const launch = personal;
+    t += 1.5;
+    at(now + t, () => { const h = heading(); launch(h.az, h.el); });
+    t += 1.5;
   }
   t += 3; // a deep breath while the sky darkens, then one giant shell where the phone points by then
   at(now + t, () => { const h = heading(); fire(direction(h.az, h.el), GRAND); });
@@ -321,5 +333,6 @@ buildDock(['Random', ...TYPES, DRAW], choice, (name) => {
 buildEmojis((picked) => {
   choice = EMOJI;
   emoji = picked;
+  personal = (az, el) => fire(direction(az, el), EMOJI, picked);
 });
 $('finale').addEventListener('click', finale);
