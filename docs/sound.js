@@ -88,21 +88,32 @@ export function launch(delay, pan, flight) {
   burstOfNoise(g, t, flight, 'bandpass', 300).frequency.exponentialRampToValueAtTime(1500, t + flight);
 }
 
+// Modelled on a recording: not single pops, but hundreds of snaps of about a millisecond
+// that merge into a dense crackle and thin out at the end.
+const SNAPS = 18; // per visible spark tip
 export function crackle(delay, pan, pops) {
   if (!ctx) return;
-  const t0 = ctx.currentTime + delay;
-  const g = voice(pan);
-  for (const p of [...pops].sort((a, b) => a - b).filter((_, i) => i % 3 === 0)) {
-    const t = t0 + p;
-    g.gain.setValueAtTime(0.12 + Math.random() * 0.3, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+  const rate = ctx.sampleRate, first = Math.min(...pops), spread = 0.15;
+  const buf = ctx.createBuffer(1, Math.ceil((Math.max(...pops) - first + 1) * rate), rate);
+  const d = buf.getChannelData(0), hiss = noise.getChannelData(0);
+  for (const p of pops) {
+    for (let k = 0; k < SNAPS; k++) {
+      const start = Math.floor((p - first - spread * Math.log(1 - Math.random())) * rate);
+      const level = 0.14 + Math.random() ** 5; // many faint ones, few loud
+      const fade = (0.0003 + 0.0009 * Math.random()) * rate, end = Math.min(d.length, start + 6 * fade);
+      const keep = Math.exp(-1 / fade);
+      let j = Math.floor(Math.random() * (hiss.length - 1000));
+      for (let i = start, v = level; i < end; i++, v *= keep) d[i] += hiss[j++] * v;
+    }
   }
-  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter();
-  src.buffer = noise;
-  src.loop = true;
-  f.type = 'highpass';
-  f.frequency.value = 1600;
-  src.connect(f).connect(g);
-  src.start(t0 + Math.min(...pops));
-  src.stop(t0 + Math.max(...pops) + 0.1);
+  const src = ctx.createBufferSource(), low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter();
+  src.buffer = buf;
+  low.type = 'highpass';
+  low.frequency.value = 300;
+  high.type = 'lowpass'; // distance swallows the treble
+  high.frequency.value = 3600;
+  const g = voice(pan);
+  g.gain.value = 0.15; // stays behind the bangs
+  src.connect(low).connect(high).connect(g);
+  src.start(ctx.currentTime + delay + first);
 }
