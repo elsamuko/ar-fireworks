@@ -1,14 +1,14 @@
 // All sounds are synthesised. `delay` is the travel time from the shell to the viewer.
 let ctx, out, echo, noise;
 
-export function initSound(volume) { // must be called from a tap
+export function initSound() { // must be called from a tap
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();
   ctx.resume();
 
   out = ctx.createGain();
-  out.gain.value = volume;
+  out.gain.value = 0.8; // the phone's buttons do the rest
   const comp = ctx.createDynamicsCompressor();
   out.connect(comp).connect(ctx.destination);
 
@@ -35,7 +35,6 @@ export function initSound(volume) { // must be called from a tap
   echo.connect(lp).connect(conv).connect(out);
 }
 
-export const setVolume = (v) => { if (out) out.gain.value = v; };
 export const resumeSound = () => ctx?.resume();
 
 // ---- where a sound comes from ----

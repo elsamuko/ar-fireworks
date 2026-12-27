@@ -13,7 +13,7 @@ const canvas = $('view'), video = $('cam');
 const SPEED_OF_SOUND = 343, EYE = 1.6;
 
 // ---- settings, remembered between visits ----
-const DEFAULTS = { dim: 0.55, fov: 66, lag: 100, vol: 0.8, headphones: false, smoke: true };
+const DEFAULTS = { dim: 0.55, fov: 66, lag: 100, headphones: false, smoke: true };
 const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('fireworks') || '{}')); } catch { /* private mode */ }
 const isSwitch = (key) => $(key).type === 'checkbox';
@@ -22,7 +22,6 @@ for (const key of Object.keys(DEFAULTS)) {
   show(key, settings[key]);
   $(key).addEventListener('input', () => {
     settings[key] = isSwitch(key) ? $(key).checked : +$(key).value;
-    if (key === 'vol') sound.setVolume(settings.vol);
     if (key === 'headphones') sound.setHeadphones(settings.headphones);
     try { localStorage.setItem('fireworks', JSON.stringify(settings)); } catch { /* private mode */ }
   });
@@ -261,7 +260,7 @@ async function keepAwake() {
 $('start').addEventListener('click', async () => {
   if (started) return;
   started = true;
-  sound.initSound(settings.vol);
+  sound.initSound();
   sound.setHeadphones(settings.headphones);
   const motion = requestMotion().catch(() => false); // before any await, or iOS rejects it
   $('intro').hidden = true;
