@@ -1,4 +1,4 @@
-import { TYPES, GRAND, DRAWING, EMOJI, makeBurst, makeRocket, climb } from './shells.js';
+import { TYPES, GRAND, DRAWING, EMOJI, SOLID, makeBurst, makeRocket, climb } from './shells.js';
 import { createRenderer } from './render.js';
 import { pose, look, requestMotion, updatePose, matrix } from './pose.js';
 import { buildDock, wake, touchMark } from './ui.js';
@@ -68,8 +68,8 @@ canvas.addEventListener('webglcontextrestored', () => {
 });
 
 // ---- simulation ----
-let now = 0, started = false, choice = 'Random', emoji = null;
-let personal = null; // launches the last drawing or emoji once more, for the finale
+let now = 0, started = false, choice = 'Random', picked = null; // which emoji or shape
+let personal = null; // launches the last drawing, emoji or shape once more, for the finale
 let shells = [], queue = [], cam = matrix([0, 0, 0, 1]);
 const at = (t, fn) => queue.push({ t, fn });
 
@@ -90,8 +90,8 @@ const allowed = (el, type) => Math.max(type === DRAWING ? 0.06 : 0.24, Math.min(
 const elevation = (dir) => Math.atan2(dir[2], Math.hypot(dir[0], dir[1]));
 
 // Fire a shell that bursts in the given world direction.
-// picture: for drawings, strokes of offsets from the centre at a distance of 1; for emojis, which one.
-function fire(dir, type = choice, picture = emoji) {
+// picture: for drawings, strokes of offsets from the centre at a distance of 1; for emojis and shapes, which one.
+function fire(dir, type = choice, picture = picked) {
   if (!renderer) return;
   if (type === 'Random') type = TYPES[Math.floor(Math.random() * TYPES.length)];
   const az = Math.atan2(dir[1], dir[0]);
@@ -108,7 +108,7 @@ function fire(dir, type = choice, picture = emoji) {
   sound.launch(Math.hypot(...base) / SPEED_OF_SOUND, placeOf(base), flight, rise);
   at(now + flight, () => {
     const shape = type === EMOJI ? dotsOf(picture)
-      : type === DRAWING ? picture.map((s) => s.map((o) => o.map((v) => v * range))) : null;
+      : type === DRAWING ? picture.map((s) => s.map((o) => o.map((v) => v * range))) : picture;
     const model = makeBurst(type, burst, shape), delay = Math.hypot(...burst) / SPEED_OF_SOUND;
     add(model, { light: model.light, at: burst });
     addSmoke(burst, now, type === GRAND);
@@ -330,9 +330,10 @@ buildDock(['Random', ...TYPES, DRAW], choice, (name) => {
   choice = name;
   if (name === DRAW) say('Draw on the sky, then lift your finger.', 4000);
 });
-buildEmojis((picked) => {
-  choice = EMOJI;
-  emoji = picked;
-  personal = (az, el) => fire(direction(az, el), EMOJI, picked);
-});
+const pickAs = (type) => (which) => {
+  choice = type;
+  picked = which;
+  personal = (az, el) => fire(direction(az, el), type, which);
+};
+buildEmojis(pickAs(SOLID), pickAs(EMOJI));
 $('finale').addEventListener('click', finale);

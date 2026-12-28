@@ -1,5 +1,6 @@
-// The emoji button: a list to pick from, and turning an emoji into coloured dots for the shell.
+// The emoji button: emojis and shapes to pick from, and turning an emoji into coloured dots for the shell.
 import { press } from './ui.js';
+import { SHAPES, iconOf } from './shapes.js';
 
 const $ = (id) => document.getElementById(id);
 // Mostly bright ones: a firework cannot show black.
@@ -58,18 +59,23 @@ export function closeEmojis() {
   $('emoji').setAttribute('aria-expanded', false);
 }
 
-export function buildEmojis(onPick) {
-  for (const emoji of EMOJIS) {
+// onPickShape gets the name of a shape, onPickEmoji the emoji.
+export function buildEmojis(onPickShape, onPickEmoji) {
+  const add = (face, label, onPick) => {
     const b = document.createElement('button');
-    b.textContent = emoji;
+    b.innerHTML = face;
+    b.setAttribute('aria-label', label);
     b.addEventListener('click', () => {
-      $('emoji').textContent = emoji;
+      $('emoji').innerHTML = face;
       press($('emoji'));
       closeEmojis();
-      onPick(emoji);
+      onPick(label);
     });
     $('emojis').append(b);
-  }
+  };
+  for (const emoji of EMOJIS) add(emoji, emoji, onPickEmoji);
+  for (const name of Object.keys(SHAPES)) add(iconOf(name), name, onPickShape);
+  $('emojis').children[EMOJIS.length].style.gridColumnStart = 1; // the shapes begin a new row
   $('emoji').addEventListener('click', () => {
     $('emojis').hidden = !$('emojis').hidden;
     $('emoji').setAttribute('aria-expanded', !$('emojis').hidden);

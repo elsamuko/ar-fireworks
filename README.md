@@ -12,9 +12,10 @@ Plain WebGL 2 and Web Audio: no dependencies, no build step.
 Tap the pencil and draw on the sky, with as many strokes as you like. Shortly after you lift
 your finger, a rocket starts and bursts into your drawing.
 
-## Send an emoji
+## Send an emoji or a shape
 
 Tap the emoji button above Finale and pick one, then tap the sky to launch it.
+The globe and the five Platonic solids burst at a random angle.
 
 ## Take a photo
 

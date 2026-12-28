@@ -2,6 +2,8 @@
 // its position from age, so the CPU does nothing per frame.
 // World axes: x/y horizontal, z up, metres, seconds. The viewer stands at the origin.
 
+import { SHAPES } from './shapes.js';
+
 export const STRIDE = 19; // floats per particle, see push()
 export const GRAVITY = 9.81;
 
@@ -192,7 +194,28 @@ BURSTS[EMOJI] = (ps, at, pops, dots) => {
   return light;
 };
 
-// picture: the strokes of a drawing or the dots of an emoji.
+// A wireframe from shapes.js, turned at random. Not offered as a type; picture is its name.
+export const SOLID = 'Solid';
+BURSTS[SOLID] = (ps, at, pops, name) => {
+  const { corners, lines } = SHAPES[name], c = pick(VIVID), tip = pick(VIVID.filter((v) => v !== c));
+  const axis = (v) => norm(v.map(() => rnd(1, -1))), x = axis([0, 0, 0]), z = norm(cross(x, axis([0, 0, 0]))), y = cross(z, x);
+  const radius = 46, drag = 3, step = 2.8 / radius; // metres between stars
+  const star = (p, more) => {
+    const o = madd(madd(scale(x, p[0]), y, p[1]), z, p[2]).map((v) => v * radius + rnd(0.7, -0.7));
+    ps.push({ p: at, v: scale(o, drag), c, c2: COLORS.gold, life: rnd(4.4, 2.8), trail: rnd(0.4, 0.25), size: rnd(1.2, 0.85),
+      drag, grav: rnd(1.5, 1.1), flicker: 0.25, ...more });
+  };
+  for (const line of lines) {
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], n = Math.max(1, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / step));
+      for (let k = line.length > 2 ? 0 : 1; k < n; k++) star(madd(scale(a, 1 - k / n), b, k / n)); // corners come below
+    }
+  }
+  for (const p of corners) for (let i = 0; i < 3; i++) star(p, { c: tip, size: 1.5 });
+  return c;
+};
+
+// picture: the strokes of a drawing, the dots of an emoji or the name of a wireframe.
 export function makeBurst(type, at, picture) {
   const ps = new Particles(), pops = [];
   const light = BURSTS[type](ps, at, pops, picture);
