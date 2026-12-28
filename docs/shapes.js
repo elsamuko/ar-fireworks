@@ -31,6 +31,19 @@ export const SHAPES = {
   Icosahedron: solid(swapped(1, PHI)),
 };
 
+// Mean width over all directions; 2 for the globe, less for pointed shapes.
+export function widthOf(name) {
+  const { corners } = SHAPES[name], n = 300;
+  if (name === 'Globe') return 2;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const z = 1 - (2 * i + 1) / n, r = Math.sqrt(1 - z * z), a = i * 2.399963;
+    const along = corners.map((p) => dot(p, [r * Math.cos(a), r * Math.sin(a), z]));
+    sum += Math.max(...along) - Math.min(...along);
+  }
+  return sum / n;
+}
+
 // The outward directions of the faces: planes through three corners with all others on one side.
 function facesOf(corners) {
   const faces = [];

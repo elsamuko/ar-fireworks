@@ -2,7 +2,7 @@
 // its position from age, so the CPU does nothing per frame.
 // World axes: x/y horizontal, z up, metres, seconds. The viewer stands at the origin.
 
-import { SHAPES } from './shapes.js';
+import { SHAPES, widthOf } from './shapes.js';
 
 export const STRIDE = 19; // floats per particle, see push()
 export const GRAVITY = 9.81;
@@ -197,24 +197,29 @@ BURSTS[EMOJI] = (ps, at, pops, dots) => {
 };
 
 // A wireframe from shapes.js, turned at random. Not offered as a type; picture is its name.
+// For depth, its far side is redder, dimmer and made of smaller stars.
 export const SOLID = 'Solid';
+const NEAR = ['green', 'blue', 'violet', 'cyan', 'white'].map((k) => COLORS[k]); // far from red
 BURSTS[SOLID] = (ps, at, pops, name) => {
-  const { corners, lines } = SHAPES[name], c = pick(VIVID), tip = pick(VIVID.filter((v) => v !== c));
-  const axis = (v) => norm(v.map(() => rnd(1, -1))), x = axis([0, 0, 0]), z = norm(cross(x, axis([0, 0, 0]))), y = cross(z, x);
-  const radius = 46, drag = 3, step = 2.8 / radius; // metres between stars
-  const star = (p, more) => {
-    const o = madd(madd(scale(x, p[0]), y, p[1]), z, p[2]).map((v) => v * radius + rnd(0.7, -0.7));
-    ps.push({ p: at, v: scale(o, drag), c, c2: COLORS.gold, life: rnd(4.4, 2.8), trail: rnd(0.4, 0.25), size: rnd(1.2, 0.85),
-      drag, grav: rnd(1.5, 1.1), flicker: 0.25, ...more });
+  const { corners, lines } = SHAPES[name], near = pick(NEAR), away = norm(at);
+  const axis = () => norm([rnd(1, -1), rnd(1, -1), rnd(1, -1)]), x = axis(), z = norm(cross(x, axis())), y = cross(z, x);
+  const radius = 90 / widthOf(name), drag = 3, step = 2.8 / radius; // about 90 m wide, 2.8 m between stars
+  const mix = (a, b, k) => madd(scale(a, 1 - k), b, k);
+  const star = (p, big = 1) => {
+    const o = madd(madd(scale(x, p[0]), y, p[1]), z, p[2]);
+    const far = 0.5 + 0.5 * (o[0] * away[0] + o[1] * away[1] + o[2] * away[2]), light = 1 - 0.65 * far;
+    ps.push({ p: at, v: o.map((v) => (v * radius + rnd(0.7, -0.7)) * drag),
+      c: scale(mix(near, COLORS.red, far * 0.8), light), c2: scale(mix(COLORS.gold, COLORS.red, far * 0.67), light),
+      life: rnd(4.4, 2.8), trail: rnd(0.4, 0.25), size: rnd(1.1, 0.9) * (1.32 - 0.53 * far) * big, drag, grav: rnd(1.5, 1.1), flicker: 0.25 });
   };
   for (const line of lines) {
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1], b = line[i], n = Math.max(1, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / step));
-      for (let k = line.length > 2 ? 0 : 1; k < n; k++) star(madd(scale(a, 1 - k / n), b, k / n)); // corners come below
+      for (let k = line.length > 2 ? 0 : 1; k < n; k++) star(mix(a, b, k / n)); // corners come below
     }
   }
-  for (const p of corners) for (let i = 0; i < 3; i++) star(p, { c: tip, size: 1.5 });
-  return c;
+  for (const p of corners) for (let i = 0; i < 3; i++) star(p, 1.3);
+  return near;
 };
 
 // picture: the strokes of a drawing, the dots of an emoji or the name of a wireframe.
