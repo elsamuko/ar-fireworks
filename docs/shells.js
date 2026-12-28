@@ -156,7 +156,9 @@ export const DRAWING = 'Drawing';
 BURSTS[DRAWING] = (ps, at, pops, shape) => {
   const c = pick(VIVID), drag = 3; // opens fast, then hangs in the air
   const reach = Math.max(...shape.flat().map((o) => Math.hypot(...o)));
-  const grow = drag * Math.max(1, 22 / reach); // small drawings would be unreadable
+  const dotsOnly = shape.every((s) => s.length === 1);
+  const grow = drag * (dotsOnly ? 1 : Math.max(1, 22 / reach)); // small drawings would be unreadable
+  const [stars, size] = shape.length === 1 ? [45, 9] : dotsOnly ? [12, 3] : [5, 1.8]; // per dot; the fewer dots, the bigger
   const loose = Math.max(0.8, reach * 0.03); // no star flies exactly where it should
   const star = (o) => ps.push({ p: at, v: scale(o.map((v) => v + rnd(loose, -loose)), grow), c, c2: COLORS.gold,
     life: rnd(4.4, 2.8), trail: rnd(0.4, 0.25), size: rnd(1.25, 0.85), drag, grav: rnd(1.7, 1.1), flicker: 0.25 });
@@ -166,7 +168,7 @@ BURSTS[DRAWING] = (ps, at, pops, shape) => {
   const spacing = total / Math.max(70, Math.min(420, total / 2.2));
   shape.forEach((s, k) => {
     if (s.length === 1) { // a dot
-      for (let i = 0; i < 5; i++) star(s[0].map((v) => v + rnd(1.8, -1.8)));
+      for (const d of sphere(stars, 0.3)) star(madd(s[0], d, size * rnd(1, 0.4)));
       return;
     }
     const n = Math.max(2, Math.round(lengths[k] / spacing)); // even spacing, however fast the finger was

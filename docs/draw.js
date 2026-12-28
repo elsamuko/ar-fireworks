@@ -18,7 +18,7 @@ export function isComplete(strokes) {
   return roundness < 0.83;
 }
 
-// onDone gets the strokes as lists of [x, y] in px, a dot being a list of one. Dots alone just fade away.
+// onDone gets the strokes as lists of [x, y] in px, a dot being a list of one.
 export function createSketch(onDone) {
   const active = new Map(); // finger -> stroke being drawn
   let strokes = [], group = null, timer, liftedAt = 0, longestPause = 0;
@@ -40,7 +40,7 @@ export function createSketch(onDone) {
     longestPause = 0;
     old.classList.add('gone');
     setTimeout(() => old.remove(), 600);
-    if (done.some((s) => s.length > 1)) onDone(done);
+    onDone(done);
   }
 
   function lifted() {
