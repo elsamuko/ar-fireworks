@@ -177,7 +177,6 @@ function finale() {
     const launch = personal;
     t += 1.5;
     at(now + t, () => { const h = heading(); launch(h.az, h.el); });
-    t += 1.5;
   }
   t += 3; // a deep breath while the sky darkens, then one giant shell where the phone points by then
   at(now + t, () => { const h = heading(); fire(direction(h.az, h.el), GRAND); });
@@ -291,11 +290,11 @@ document.addEventListener('visibilitychange', () => {
 // ---- input ----
 const DRAW = 'Draw';
 function tapSky(x, y) {
-  fire(rayAt(x, y), choice === DRAW ? 'Random' : choice);
+  fire(rayAt(x, y));
   touchMark(x, y);
   wake();
 }
-const sketch = createSketch({ onDone: fireDrawing, onTap: tapSky });
+const sketch = createSketch(fireDrawing);
 
 const touches = new Map();
 canvas.addEventListener('pointerdown', (e) => {

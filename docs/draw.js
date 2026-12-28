@@ -18,9 +18,8 @@ export function isComplete(strokes) {
   return roundness < 0.83;
 }
 
-// onDone gets the strokes as lists of [x, y] in px, a dot being a list of one;
-// onTap gets a tap that is not part of a drawing.
-export function createSketch({ onDone, onTap }) {
+// onDone gets the strokes as lists of [x, y] in px, a dot being a list of one. Dots alone just fade away.
+export function createSketch(onDone) {
   const active = new Map(); // finger -> stroke being drawn
   let strokes = [], group = null, timer, liftedAt = 0, longestPause = 0;
 
@@ -41,7 +40,7 @@ export function createSketch({ onDone, onTap }) {
     longestPause = 0;
     old.classList.add('gone');
     setTimeout(() => old.remove(), 600);
-    onDone(done);
+    if (done.some((s) => s.length > 1)) onDone(done);
   }
 
   function lifted() {
@@ -71,9 +70,7 @@ export function createSketch({ onDone, onTap }) {
       const s = active.get(id);
       if (!s) return;
       active.delete(id);
-      const isTap = s.moved <= TAP;
-      if (isTap && !strokes.length && !active.size) { onTap(...s.points[0]); return; }
-      if (isTap) s.points.length = 1; // the eye of a smiley
+      if (s.moved <= TAP) s.points.length = 1; // a dot, like the eye of a smiley
       show(s);
       strokes.push(s.points);
       lifted();

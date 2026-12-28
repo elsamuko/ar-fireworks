@@ -40,6 +40,17 @@ const madd = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => scale(a, 1 / Math.hypot(...a));
 
+// Real stars are never identical: each flies a little off, burns shorter or longer, brighter or fainter.
+// loose: how far off, in m/s.
+const wild = (star, loose = Math.hypot(...star.v) * 0.05) => ({
+  ...star,
+  v: star.v.map((v) => v + rnd(loose, -loose)),
+  life: star.life * rnd(1.2, 0.85),
+  size: (star.size ?? 0.9) * rnd(1.2, 0.8),
+  grav: (star.grav ?? 0.35) * rnd(1.25, 0.8),
+  flicker: Math.max(star.flicker ?? 0, 0.25),
+});
+
 // Right and up of a flat picture that faces the viewer.
 function facing(at) {
   const right = norm(cross(at, [0, 0, 1]));
@@ -57,19 +68,19 @@ function positionAt(p, v, drag, grav, t) {
 const BURSTS = {
   Peony(ps, at) {
     const c = pick(VIVID), core = pick(VIVID);
-    for (const d of sphere(340)) ps.push({ p: at, v: scale(d, 58), c, life: rnd(2.3, 1.7), trail: 0.35 });
-    for (const d of sphere(110)) ps.push({ p: at, v: scale(d, 28), c: core, life: rnd(2, 1.5), trail: 0.3 });
+    for (const d of sphere(340)) ps.push(wild({ p: at, v: scale(d, 58), c, life: rnd(2.3, 1.7), trail: 0.35 }));
+    for (const d of sphere(110)) ps.push(wild({ p: at, v: scale(d, 28), c: core, life: rnd(2, 1.5), trail: 0.3 }));
     return c;
   },
   Chrysanthemum(ps, at) {
     const c = pick(VIVID);
-    for (const d of sphere(260)) ps.push({ p: at, v: scale(d, 66), c: COLORS.gold, c2: c, life: rnd(2.9, 2.3), trail: 1, drag: 1.35 });
+    for (const d of sphere(260)) ps.push(wild({ p: at, v: scale(d, 66), c: COLORS.gold, c2: c, life: rnd(2.9, 2.3), trail: 1, drag: 1.35 }));
     return COLORS.gold;
   },
   Willow(ps, at) {
     for (const d of sphere(190, 0.2)) {
-      ps.push({ p: at, v: madd(scale(d, 36), [0, 0, 1], 8), c: COLORS.gold, c2: [0.9, 0.35, 0.08],
-        life: rnd(5, 3.8), drag: 1.05, grav: 0.85, trail: 2, size: 0.75, flicker: 0.5 });
+      ps.push(wild({ p: at, v: madd(scale(d, 36), [0, 0, 1], 8), c: COLORS.gold, c2: [0.9, 0.35, 0.08],
+        life: rnd(5, 3.8), drag: 1.05, grav: 0.85, trail: 2, size: 0.75, flicker: 0.5 }));
     }
     return COLORS.gold;
   },
@@ -80,9 +91,9 @@ const BURSTS = {
     for (let i = 0; i < 90; i++) {
       const a = (i / 90) * Math.PI * 2;
       const d = madd(scale(u, Math.cos(a)), w, Math.sin(a));
-      ps.push({ p: at, v: scale(d, 66), c, life: rnd(2.3, 2), trail: 0.4 });
+      ps.push(wild({ p: at, v: scale(d, 66), c, life: rnd(2.3, 2), trail: 0.4 }, 2));
     }
-    for (const d of sphere(130)) ps.push({ p: at, v: scale(d, 32), c: c2, life: rnd(2.2, 1.7), trail: 0.3 });
+    for (const d of sphere(130)) ps.push(wild({ p: at, v: scale(d, 32), c: c2, life: rnd(2.2, 1.7), trail: 0.3 }));
     return c;
   },
   Heart(ps, at) {
@@ -92,15 +103,16 @@ const BURSTS = {
       const a = (i / 130) * Math.PI * 2;
       const x = 16 * Math.sin(a) ** 3;
       const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
-      ps.push({ p: at, v: madd(scale(right, x * 3), up, y * 3 + 4), c, life: rnd(2.7, 2.4), trail: 0.25, size: 1.1 });
+      ps.push(wild({ p: at, v: madd(scale(right, x * 3), up, y * 3 + 4), c, life: rnd(2.7, 2.4), trail: 0.25, size: 1.1 }, 1.5));
     }
     return c;
   },
   Crackle(ps, at, pops) {
     const c = pick([COLORS.red, COLORS.blue, COLORS.violet, COLORS.green]);
     for (const d of sphere(190)) {
-      const v = scale(d, 54), life = rnd(2.2, 1.3), drag = 1.3, grav = 0.35;
-      ps.push({ p: at, v, c, c2: COLORS.gold, life, drag, grav, trail: 0.4 });
+      const star = wild({ p: at, v: scale(d, 54), c, c2: COLORS.gold, life: rnd(2.2, 1.3), drag: 1.3, trail: 0.4 });
+      const { v, life, drag, grav } = star;
+      ps.push(star);
       const q = positionAt(at, v, drag, grav, life);
       pops.push(life);
       for (let k = 0; k < 5; k++) {
@@ -120,8 +132,10 @@ export const GRAND = 'Grand';
 BURSTS[GRAND] = (ps, at, pops) => {
   const outer = pick(VIVID), inner = pick(VIVID.filter((c) => c !== outer));
   sphere(420).forEach((d, i) => {
-    const v = scale(d, 122), life = rnd(5.2, 3.8), drag = 1.15, grav = 0.7;
-    ps.push({ p: at, v, c: COLORS.gold, c2: [1, 0.5, 0.14], life, drag, grav, trail: 1.5, size: 1.25, flicker: 0.3 });
+    const star = wild({ p: at, v: scale(d, 122), c: COLORS.gold, c2: [1, 0.5, 0.14], life: rnd(5.2, 3.8),
+      drag: 1.15, grav: 0.7, trail: 1.5, size: 1.25, flicker: 0.3 });
+    const { v, life, drag, grav } = star;
+    ps.push(star);
     if (i % 3) return;
     const q = positionAt(at, v, drag, grav, life);
     pops.push(life);
@@ -130,8 +144,8 @@ BURSTS[GRAND] = (ps, at, pops) => {
         life: rnd(0.45, 0.15), drag: 4, size: 1.1, flicker: 1 });
     }
   });
-  for (const d of sphere(260)) ps.push({ p: at, v: scale(d, 84), c: outer, life: rnd(3.2, 2.5), trail: 0.5, size: 1.2 });
-  for (const d of sphere(130)) ps.push({ p: at, v: scale(d, 44), c: inner, life: rnd(2.9, 2.2), trail: 0.4, size: 1.2 });
+  for (const d of sphere(260)) ps.push(wild({ p: at, v: scale(d, 84), c: outer, life: rnd(3.2, 2.5), trail: 0.5, size: 1.2 }));
+  for (const d of sphere(130)) ps.push(wild({ p: at, v: scale(d, 44), c: inner, life: rnd(2.9, 2.2), trail: 0.4, size: 1.2 }));
   return COLORS.gold;
 };
 

@@ -5,10 +5,12 @@
 Fireworks over your phone's camera picture, in the browser. For iPhone and Android.
 Plain WebGL 2 and Web Audio: no dependencies, no build step.
 
+![Three phone screens: several shells, an otter and the end of the finale](screenshots/ar-fireworks.jpg)
+
 ## Draw your own
 
 Tap the pencil and draw on the sky, with as many strokes as you like. Shortly after you lift
-your finger, a rocket starts and bursts into your drawing. A single tap launches a random shell.
+your finger, a rocket starts and bursts into your drawing.
 
 ## Send an emoji
 
